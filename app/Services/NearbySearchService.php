@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\EnriquecimentoLocalizacaoException;
 use Illuminate\Support\Facades\Http;
+use App\Support\ChaveGoogleMaps;
 use Illuminate\Support\Facades\Log;
 
 class NearbySearchService
@@ -51,10 +52,8 @@ class NearbySearchService
                     $config['tipos'], $config['raio'], $config['max'], $lat, $lng, $apiKey
                 );
             } catch (\Throwable $e) {
-                Log::error("NearbySearchService: falha ao buscar categoria \"{$nomeCategoria}\".", [
-                    'mensagem' => $e->getMessage(),
-                    'exception' => $e,
-                ]);
+                // Sem o objeto da exceção: o trace levaria a chave como argumento.
+                Log::error("NearbySearchService: falha ao buscar categoria \"{$nomeCategoria}\".", ChaveGoogleMaps::contexto($e));
 
                 $resultadosPorCategoria[$nomeCategoria] = [];
             }
@@ -89,7 +88,7 @@ class NearbySearchService
      * @param  string[]  $tipos
      * @return array<int, array{nome: string, lat: float, lng: float, formatted_address: string}>
      */
-    private function buscarCategoria(array $tipos, int $raioMetros, int $maxResultCount, float $lat, float $lng, string $apiKey): array
+    private function buscarCategoria(array $tipos, int $raioMetros, int $maxResultCount, float $lat, float $lng, #[\SensitiveParameter] string $apiKey): array
     {
         $resposta = Http::withHeaders([
             'Content-Type' => 'application/json',
@@ -108,7 +107,7 @@ class NearbySearchService
 
         if ($resposta->failed()) {
             throw new EnriquecimentoLocalizacaoException(
-                "Falha na Nearby Search (HTTP {$resposta->status()}): ".($resposta->json('error.message') ?? $resposta->body())
+                "Falha na Nearby Search (HTTP {$resposta->status()}): ".ChaveGoogleMaps::ocultar($resposta->json('error.message') ?? $resposta->body())
             );
         }
 

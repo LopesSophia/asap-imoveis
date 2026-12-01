@@ -3,9 +3,9 @@
 namespace App\Services;
 
 use App\Exceptions\AnaliseFotosException;
+use App\Support\ArmazenamentoFotos;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class AnaliseFotosService
 {
@@ -404,7 +404,7 @@ class AnaliseFotosService
      */
     private function prepararImagemBase64(string $caminho): string
     {
-        $conteudoOriginal = Storage::disk('public')->get($caminho);
+        $conteudoOriginal = (string) ArmazenamentoFotos::ler($caminho);
         $imagem = @imagecreatefromstring($conteudoOriginal);
 
         if ($imagem === false) {

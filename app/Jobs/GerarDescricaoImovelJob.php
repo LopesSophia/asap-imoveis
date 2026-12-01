@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Exceptions\GeracaoTituloDescricaoException;
 use App\Models\ImovelStaging;
 use App\Services\GeracaoTituloDescricaoService;
+use App\Services\RelevanciaCondominio\RelevanciaCondominioService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -24,7 +25,24 @@ class GerarDescricaoImovelJob implements ShouldQueue
      * aqui: é síncrono/determinístico, já persistido antes deste job ser
      * despachado.
      */
-    public function __construct(public readonly int $imovelStagingId) {}
+    public function __construct(
+        public readonly int $imovelStagingId,
+        // Regeneração pedida pelo corretor ("Gerar descrição novamente"):
+        // a descrição atual continua salva e visível até a nova ser
+        // concluída e só é substituída se a geração der certo. O hash é o
+        // da descrição no momento do clique — se ela mudar enquanto a IA
+        // gera (edição humana salva), o texto humano prevalece.
+        public readonly bool $regenerar = false,
+        public readonly ?string $hashDescricaoBase = null,
+    ) {}
+
+    /** Hash da descrição usado para detectar edição durante a regeneração. */
+    public static function hashDescricao(?string $descricao): string
+    {
+        return hash('sha256', (string) $descricao);
+    }
+
+    public const ERRO_EDITADA_DURANTE_REGENERACAO = 'A descrição foi editada enquanto a nova era gerada; o texto editado foi mantido.';
 
     public function handle(GeracaoTituloDescricaoService $service): void
     {
@@ -40,8 +58,16 @@ class GerarDescricaoImovelJob implements ShouldQueue
 
         // O corretor pode ter preenchido/editado manualmente a descrição
         // enquanto o job esperava na fila — texto humano nunca é
-        // sobrescrito pela IA, então nem chega a chamar o serviço.
-        if (! empty($imovelStaging->descricao_gerada)) {
+        // sobrescrito pela IA, então nem chega a chamar o serviço. Na
+        // regeneração, a descrição existente é a que o corretor PEDIU para
+        // substituir; só uma edição posterior ao clique a protege.
+        if ($this->regenerar && $this->editadaDesdeOPedido($imovelStaging)) {
+            $this->marcarErro($imovelStaging, self::ERRO_EDITADA_DURANTE_REGENERACAO);
+
+            return;
+        }
+
+        if (! $this->regenerar && ! empty($imovelStaging->descricao_gerada)) {
             $this->marcarConcluidaComTextoHumano($imovelStaging);
 
             return;
@@ -51,6 +77,19 @@ class GerarDescricaoImovelJob implements ShouldQueue
             'descricao_geracao_status' => ImovelStaging::DESCRICAO_PROCESSANDO,
             'descricao_geracao_iniciada_em' => now(),
         ]);
+
+        // Relevância do Edifício/Condomínio (interna): pesquisada só quando
+        // há nome e a análise do par nome+endereço ainda não é definitiva.
+        // Falha nunca impede a descrição — vira "não verificado", e o nome
+        // simplesmente não é destacado na abertura.
+        try {
+            app(RelevanciaCondominioService::class)->atualizarSeNecessario($imovelStaging);
+        } catch (Throwable $e) {
+            Log::warning('GerarDescricaoImovelJob: análise de relevância do condomínio falhou; seguindo sem destacar o nome.', [
+                'imovel_staging_id' => $imovelStaging->id,
+                'mensagem' => $e->getMessage(),
+            ]);
+        }
 
         try {
             $descricao = $service->gerarDescricao($imovelStaging);
@@ -62,6 +101,29 @@ class GerarDescricaoImovelJob implements ShouldQueue
             $atual = $imovelStaging->fresh();
 
             if ($atual === null) {
+                return;
+            }
+
+            if ($this->regenerar) {
+                if ($this->editadaDesdeOPedido($atual)) {
+                    $this->marcarErro($atual, self::ERRO_EDITADA_DURANTE_REGENERACAO);
+
+                    return;
+                }
+
+                // Título determinístico recalculado com os mesmos dados
+                // que geraram a nova descrição (sem IA).
+                // Sem dado suficiente para o título, o atual é mantido.
+                $titulo = $service->gerarTitulo($atual);
+
+                $atual->update([
+                    ...($titulo !== null ? ['titulo_site' => $titulo] : []),
+                    'descricao_gerada' => $descricao,
+                    'descricao_geracao_status' => ImovelStaging::DESCRICAO_CONCLUIDA,
+                    'descricao_geracao_erro' => null,
+                    'descricao_gerada_em' => now(),
+                ]);
+
                 return;
             }
 
@@ -115,7 +177,9 @@ class GerarDescricaoImovelJob implements ShouldQueue
     {
         $atual = $imovelStaging->fresh();
 
-        if ($atual !== null && ! empty($atual->descricao_gerada)) {
+        // Regeneração: a descrição anterior continua salva, intocada, e o
+        // corretor vê o motivo real da falha (com nova tentativa).
+        if (! $this->regenerar && $atual !== null && ! empty($atual->descricao_gerada)) {
             $this->marcarConcluidaComTextoHumano($atual);
 
             return;
@@ -125,6 +189,12 @@ class GerarDescricaoImovelJob implements ShouldQueue
             'descricao_geracao_status' => ImovelStaging::DESCRICAO_ERRO,
             'descricao_geracao_erro' => $mensagem,
         ]);
+    }
+
+    private function editadaDesdeOPedido(ImovelStaging $imovelStaging): bool
+    {
+        return $this->hashDescricaoBase !== null
+            && ! hash_equals($this->hashDescricaoBase, self::hashDescricao($imovelStaging->descricao_gerada));
     }
 
     private function marcarConcluidaComTextoHumano(ImovelStaging $imovelStaging): void

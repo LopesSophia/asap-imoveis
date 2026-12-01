@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\User;
+use App\Services\DispositivoCorretorService;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Porta única de todas as páginas e APIs protegidas do ASAP.
+ *
+ * A cada requisição (inclusive em sessões já abertas e links diretos):
+ *  - exige usuário autenticado e ativo;
+ *  - para corretor, exige que o navegador gravado na sessão continue sendo
+ *    o navegador ativo da conta e que a requisição traga o cookie dele.
+ *    Troca ou revogação apagam o navegador antigo e destroem as sessões
+ *    dele no servidor; esta checagem é a segunda barreira.
+ * O IP ($request->ip(), via proxies confiáveis) é só registrado para auditoria.
+ */
+class GarantirAcessoAutorizado
+{
+    public function __construct(private readonly DispositivoCorretorService $dispositivos) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        /** @var User|null $user */
+        $user = Auth::user();
+
+        if (! $user) {
+            return $this->negar($request, 'Faça login para continuar.', 'nao_autenticado', 401);
+        }
+
+        if (! $user->ativo) {
+            $this->encerrarSessao($request);
+
+            return $this->negar($request, 'Credenciais inválidas.', 'conta_inativa', 401);
+        }
+
+        if ($user->ehAdministrador()) {
+            return $next($request);
+        }
+
+        $token = $request->cookie(config('acesso.cookie_navegador'));
+
+        if ($this->dispositivos->sessaoValida($user, $request->session()->get(DispositivoCorretorService::CHAVE_SESSAO), $token, $request->ip())) {
+            return $next($request);
+        }
+
+        $this->encerrarSessao($request);
+
+        return $this->negar($request, 'Este navegador não está mais autorizado. Entre novamente para solicitar liberação.', 'navegador_nao_autorizado', 403);
+    }
+
+    private function encerrarSessao(Request $request): void
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+    }
+
+    private function negar(Request $request, string $mensagem, string $codigo, int $status): Response
+    {
+        if ($request->expectsJson() || $request->is('api/*')) {
+            return response()->json([
+                'message' => $mensagem,
+                'codigo' => $codigo,
+                'login_url' => route('login'),
+            ], $status);
+        }
+
+        return redirect()->guest(route('login'))->with('aviso', $codigo === 'nao_autenticado' ? null : $mensagem);
+    }
+}

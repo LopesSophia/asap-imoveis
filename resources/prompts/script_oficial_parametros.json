@@ -1,0 +1,34 @@
+{
+  "_origem": "Valores mensuráveis definidos pelo script_oficial_descricao.md (mesmo diretório). Lido pelo ASAP e pelo Motor; nenhum dos dois mantém cópia própria destas regras.",
+  "rotulos_em_ordem": [
+    "O IMÓVEL",
+    "CONDOMÍNIO",
+    "DIFERENCIAIS",
+    "ACEITA PET",
+    "VIAS DE ACESSO",
+    "SHOPPINGS PRÓXIMOS",
+    "COMÉRCIOS PRÓXIMOS",
+    "OPÇÕES DE LAZER",
+    "COLÉGIOS E UNIVERSIDADES"
+  ],
+  "secoes_entorno": [
+    "VIAS DE ACESSO",
+    "SHOPPINGS PRÓXIMOS",
+    "COMÉRCIOS PRÓXIMOS",
+    "OPÇÕES DE LAZER",
+    "COLÉGIOS E UNIVERSIDADES"
+  ],
+  "texto_aceita_pet": "Mediante consulta ao proprietário.",
+  "area_minima_metragem_na_descricao_m2": 60,
+  "termo_titulo": "quartos",
+  "termo_corpo": "dormitórios",
+  "descricao_caracteres": {
+    "minimo": 1800,
+    "maximo": 2500,
+    "alvo": 2100,
+    "recomendado_minimo": 1950,
+    "recomendado_maximo": 2300,
+    "_faixas": "minimo/maximo = faixa ACEITA pelo sistema (1.799 reprova, 2.501 reprova); recomendado_* = faixa pedida à IA; alvo = referência aproximada",
+    "_contagem": "mb_strlen(trim(descricao)): inclui espaços, quebras de linha e rótulos das seções"
+  }
+}

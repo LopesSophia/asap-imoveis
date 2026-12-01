@@ -62,7 +62,56 @@ class ExtracaoImovelService
             throw new ExtracaoImovelException('A resposta da Anthropic não trouxe o tool_use esperado.');
         }
 
-        return $blocoToolUse['input'];
+        return self::normalizarCondicaoMobilia($blocoToolUse['input'], $textoLivre);
+    }
+
+    /**
+     * Rede de segurança determinística sobre a condição de mobília
+     * extraída pela IA (a fala do corretor prevalece sobre a IA):
+     *
+     *  - "semimobiliado" / "semi mobiliado" / "parcialmente mobiliado" no
+     *    texto → semimobiliado, sempre (nunca mobiliado=true);
+     *  - "sem mobília" / "sem móveis" / "imóvel vazio" / "não é
+     *    mobiliado" → sem_mobilia;
+     *  - "mobiliado" isolado / "vem com os móveis" → mobiliado;
+     *  - nenhuma declaração sobre mobília → null, mesmo que a IA tenha
+     *    deduzido algo de armários planejados ou guarda-roupas.
+     *
+     * O booleano legado "mobiliado" nunca sai da extração: ele é derivado
+     * da condição canônica ao salvar.
+     *
+     * @param  array<string, mixed>  $dados
+     * @return array<string, mixed>
+     */
+    public static function normalizarCondicaoMobilia(array $dados, string $texto): array
+    {
+        $legado = $dados['mobiliado'] ?? null;
+        unset($dados['mobiliado']);
+
+        $sugerida = $dados['condicao_mobilia'] ?? ($legado === true ? 'mobiliado' : null);
+        $dados['condicao_mobilia'] = self::condicaoMobiliaDoTexto($texto)
+            ?? (in_array($sugerida, ['mobiliado', 'semimobiliado', 'sem_mobilia'], true)
+                && preg_match('/\b(mobiliad\p{L}*|mob[ií]lia|m[oó]veis)\b/iu', $texto)
+                ? $sugerida
+                : null);
+
+        return $dados;
+    }
+
+    /** Condição de mobília DECLARADA no texto, ou null se não houver declaração. */
+    public static function condicaoMobiliaDoTexto(string $texto): ?string
+    {
+        if (preg_match('/\bsemi[\s-]?mobiliad[oa]s?\b|\b(parcialmente|meio)\s+mobiliad[oa]s?\b/iu', $texto)) {
+            return 'semimobiliado';
+        }
+        if (preg_match('/\bsem\s+(nenhum\s+|nenhuma\s+)?(m[oó]veis|mob[ií]lia)\b|\bn[aã]o\s+(é\s+|est[aá]\s+|vem\s+)?mobiliad[oa]\b|\bdesmobiliad[oa]\b|\b(im[oó]vel|apartamento|apto|ap[eê]|unidade|casa)\s+(est[aá]\s+|é\s+|entregue\s+)?vazi[oa]\b/iu', $texto)) {
+            return 'sem_mobilia';
+        }
+        if (preg_match('/(?<![\p{L}-])mobiliad[oa]s?\b|\bvem\s+com\s+(os\s+|todos\s+os\s+)?m[oó]veis\b|\bcom\s+(toda\s+a\s+)?mob[ií]lia\b/iu', $texto)) {
+            return 'mobiliado';
+        }
+
+        return null;
     }
 
     private function systemPrompt(): string

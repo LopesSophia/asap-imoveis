@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArmazenamentoFotos;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,8 +103,22 @@ class ImovelStagingFotoEdicao extends Model
      */
     public function getUrlAttribute(): ?string
     {
-        return $this->caminho_arquivo_editado !== null
-            ? url('/storage/'.$this->caminho_arquivo_editado)
-            : null;
+        if ($this->caminho_arquivo_editado === null) {
+            return null;
+        }
+
+        $foto = $this->imovelStagingFoto;
+
+        // Mesma permissão da foto: link /storage só para anúncio publicado com
+        // arquivo legado no disco público; senão, rota autenticada.
+        if ($foto?->anuncioPublicado() && ArmazenamentoFotos::estaNoPublico($this->caminho_arquivo_editado)) {
+            return url('/storage/'.$this->caminho_arquivo_editado);
+        }
+
+        return route('fotos.edicao.arquivo', [
+            'imovelStaging' => $foto?->imovel_staging_id,
+            'foto' => $this->imovel_staging_foto_id,
+            'edicao' => $this->id,
+        ]);
     }
 }

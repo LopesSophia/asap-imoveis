@@ -6,8 +6,14 @@
     <title>ASAP — Cadastro de Imóvel</title>
     <style>
         :root {
-            --azul: #2563eb;
-            --azul-escuro: #1d4ed8;
+            /* Marca Lopes Premier (mesmas cores dos projetos Lopes). */
+            --marca: #E81E4D;
+            --marca-escura: #B91640;
+            --marca-clara: #FDE8ED;
+            --grafite: #1A1A1A;
+            /* "azul" era a cor de ação da tela: agora é a cor da marca. */
+            --azul: var(--marca);
+            --azul-escuro: var(--marca-escura);
             --cinza-fundo: #f3f4f6;
             --cinza-borda: #d1d5db;
             --texto: #1f2937;
@@ -165,6 +171,12 @@
             user-select: none;
         }
         .toggle-opcao + .toggle-opcao { border-left: 1px solid var(--cinza-borda); }
+        /* Condição da mobília (4 opções): em tela estreita, 2 × 2. */
+        @media (max-width: 420px) {
+            .toggle-grupo[data-toggle="condicao_mobilia"] { display: grid; grid-template-columns: 1fr 1fr; }
+            .toggle-grupo[data-toggle="condicao_mobilia"] .toggle-opcao:nth-child(odd) { border-left: none; }
+            .toggle-grupo[data-toggle="condicao_mobilia"] .toggle-opcao:nth-child(n+3) { border-top: 1px solid var(--cinza-borda); }
+        }
 
         /* Não selecionada, grupo "vazio": fundo âmbar claro, texto escuro legível. */
         .toggle-grupo.vazio .toggle-opcao { background: var(--vazio-fundo); color: var(--texto-suave); }
@@ -263,6 +275,37 @@
         }
         .banner-alerta.active { display: block; }
 
+        /* Importação de ficha técnica em PDF (entrada alternativa). */
+        .importar-ficha {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--cinza-borda);
+        }
+        .importar-ficha-ou { font-size: 12px; color: var(--texto-suave); text-align: center; }
+        button.btn-importar-ficha {
+            background: #fff;
+            color: var(--azul-escuro);
+            border: 1px solid var(--azul);
+        }
+        button.btn-importar-ficha:disabled { opacity: .6; cursor: wait; }
+        .banner-info {
+            background: #eff6ff;
+            color: var(--azul-escuro);
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 13px;
+            display: none;
+        }
+        .banner-info.active { display: block; }
+        .dados-ficha { border-top: 1px dashed var(--cinza-borda); padding-top: 10px; }
+        .dica-campo { font-size: 12px; color: var(--texto-suave); margin-top: 2px; }
+        .aviso-sem-fotos { font-size: 13px; font-weight: 600; color: #92400e; }
+        .aviso-sem-fotos:empty { display: none; }
+
         .sucesso-caixa {
             flex: 1;
             display: flex;
@@ -357,6 +400,12 @@
             color: var(--erro);
             min-height: 14px;
         }
+        .aviso-mobilia {
+            font-size: 12px;
+            color: var(--erro);
+            margin-top: 4px;
+        }
+        .aviso-mobilia:empty { display: none; }
         .status-fotos {
             font-size: 12px;
             color: var(--texto-suave);
@@ -388,6 +437,25 @@
         .grade-fotos .thumb.destaque-temporario {
             outline: 3px solid var(--azul);
             outline-offset: 2px;
+        }
+        .analise-interna {
+            margin-top: 10px;
+            padding: 6px 10px;
+            border: 1px dashed var(--texto-suave);
+            border-radius: 6px;
+            font-size: 0.85em;
+            color: var(--texto-suave);
+        }
+        .analise-interna summary {
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .analise-interna-aviso {
+            margin: 6px 0;
+        }
+        .analise-interna ul {
+            margin: 0;
+            padding-left: 18px;
         }
         .lista-alertas-fotos {
             display: flex;
@@ -435,6 +503,95 @@
         }
         .status-descricao-erro {
             color: var(--erro);
+        }
+        .revisao-descricao {
+            margin-top: 8px;
+            padding: 8px 12px;
+            border-left: 3px solid #d9a400;
+            background: #fff8e1;
+            font-size: 13px;
+        }
+        .revisao-descricao-titulo {
+            margin: 0 0 4px;
+            font-weight: 600;
+        }
+        .revisao-descricao-pontos {
+            margin: 0;
+            padding-left: 18px;
+        }
+        .entorno-status {
+            margin-top: 8px;
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--texto-suave, #666);
+            background: #fff8e6;
+            border: 1px solid #f0d98c;
+            border-radius: 6px;
+            padding: 8px 10px;
+        }
+        .entorno-status.ativo {
+            display: flex;
+        }
+        .entorno-status-texto {
+            flex: 1 1 220px;
+        }
+        .btn-pesquisar-entorno {
+            border: 1px solid #b8860b;
+            color: #7a5a00;
+            background: #fff;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .btn-pesquisar-entorno:disabled {
+            opacity: .6;
+            cursor: default;
+        }
+        .acoes-descricao {
+            margin-top: 8px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .btn-gerar-novamente {
+            border: 1px solid var(--azul-escuro);
+            color: var(--azul-escuro);
+            background: #fff;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .btn-gerar-novamente:disabled {
+            opacity: .6;
+            cursor: default;
+        }
+        .entorno-resultados {
+            margin-top: 8px;
+            font-size: 13px;
+            border: 1px solid #d6e4f0;
+            background: #f5f9fc;
+            border-radius: 6px;
+            padding: 8px 10px;
+        }
+        .entorno-resultados h4 {
+            margin: 0 0 6px;
+            font-size: 13px;
+        }
+        .entorno-resultados-categoria {
+            margin: 6px 0 0;
+        }
+        .entorno-resultados-categoria strong {
+            display: block;
+            font-size: 12px;
+        }
+        .entorno-resultados-categoria ul {
+            margin: 2px 0 0;
+            padding-left: 18px;
         }
         .btn-tentar-novamente {
             border: 1px solid var(--erro);
@@ -564,44 +721,260 @@
             margin-top: 8px;
             flex-wrap: wrap;
         }
+        .rascunho-ativo {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--texto-suave);
+            margin: 0 0 12px;
+        }
+        .rascunho-ativo[hidden] { display: none; }
+        .rascunho-ativo-salvamento { font-style: italic; }
+        .rascunho-ativo-salvamento.erro-salvamento { color: var(--erro); font-style: normal; font-weight: 600; }
+        .btn-salvar-novamente {
+            margin-left: 8px;
+            padding: 2px 8px;
+            font-size: 12px;
+            font-family: inherit;
+            border: 1px solid var(--erro);
+            border-radius: 6px;
+            background: #fff;
+            color: var(--erro);
+            cursor: pointer;
+        }
+        .btn-salvar-novamente[hidden] { display: none; }
+        .link-acao {
+            background: none;
+            border: none;
+            padding: 0;
+            color: inherit;
+            text-decoration: underline;
+            cursor: pointer;
+            font-size: 12px;
+            width: auto;
+        }
+
+        /* ============ Layout Lopes Premier ============ */
+        body { color: var(--grafite); }
+        .app { max-width: 1040px; box-shadow: none; background: var(--cinza-fundo); }
+        header.topo {
+            position: sticky; top: 0; z-index: 20;
+            background: #fff; border-bottom: 3px solid var(--marca);
+            padding: 12px 24px;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            grid-template-areas: "marca etapas acoes";
+            align-items: center; gap: 12px 24px;
+        }
+        .topo-marca { grid-area: marca; display: flex; align-items: center; gap: 14px; min-width: 0; }
+        .logo-lopes { height: 40px; width: auto; display: block; flex: none; }
+        .topo-titulo { display: flex; flex-direction: column; line-height: 1.1; padding-left: 14px; border-left: 1px solid var(--cinza-borda); }
+        header.topo .topo-app { font-size: 22px; font-weight: 800; letter-spacing: .06em; color: var(--marca); }
+        .topo-sub { font-size: 13px; font-weight: 600; color: var(--texto-suave); }
+        .topo-etapas { grid-area: etapas; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+        .topo-acoes { grid-area: acoes; display: flex; align-items: center; gap: 8px; justify-self: end; }
+        .topo-acoes form { margin: 0; }
+        .link-topo, .btn-sair {
+            font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+            border-radius: 8px; padding: 7px 12px; cursor: pointer; font-family: inherit;
+        }
+        .link-topo { color: var(--marca-escura); background: var(--marca-clara); }
+        .btn-sair { color: var(--grafite); background: #fff; border: 1px solid var(--cinza-borda); }
+        /* Criar usuário (só administrador): mesmo formato, contorno na cor da marca. */
+        .link-topo.link-criar { display: inline-flex; align-items: center; gap: 5px; background: #fff; color: var(--marca-escura); border: 1px solid var(--marca); }
+        .link-topo.link-criar:hover { background: var(--marca-clara); }
+        .link-topo .icone-mais { flex: none; }
+        .passos { gap: 4px; margin: 0; padding: 0; list-style: none; }
+        .passos li { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--texto-suave); }
+        .passos li + li::before { content: ""; width: 18px; height: 2px; background: var(--cinza-borda); margin-right: 2px; }
+        .passos .num {
+            width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+            border: 2px solid var(--cinza-borda); background: #fff; font-size: 11px;
+        }
+        /* A regra antiga ".passos span" (barrinhas) não vale para os rótulos novos. */
+        .passos .rot { width: auto; height: auto; background: none; border-radius: 0; }
+        .passos li.ativo { color: var(--marca-escura); }
+        .passos li.ativo .num { border-color: var(--marca); background: var(--marca); color: #fff; }
+        .passos li.ativo + li::before, .passos li.ativo::before { background: var(--marca); }
+        .passos li.atual .rot { color: var(--grafite); }
+        .contador-fotos { font-size: 12px; padding: 4px 10px; }
+
+        .screen { width: 100%; max-width: 880px; margin: 0 auto; padding: 24px; gap: 18px; }
+        .bloco-captura {
+            background: #fff; border: 1px solid var(--cinza-borda); border-radius: 12px; padding: 18px 20px;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .bloco-captura .cabeca { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+        .bloco-captura h2 { font-size: 16px; margin: 0; color: var(--grafite); }
+        .bloco-captura .dica { font-size: 13px; color: var(--texto-suave); margin: 2px 0 0; }
+        .bloco-captura label { margin: 0; }
+        #texto-livre { min-height: 190px; }
+        #endereco-completo { min-height: 76px; flex: none; }
+        .captura-textarea { font-size: 16px; line-height: 1.45; }
+        textarea:focus, input:focus, select:focus { outline: 2px solid var(--marca); outline-offset: 0; border-color: var(--marca); }
+
+        /* Botão Falar: microfone + texto; vermelho pulsante enquanto grava. */
+        button.mic-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 700;
+            border: 2px solid var(--marca); background: #fff; color: var(--marca-escura); width: auto; cursor: pointer;
+        }
+        button.mic-btn:hover:not(:disabled) { background: var(--marca-clara); }
+        button.mic-btn svg { width: 20px; height: 20px; flex: none; }
+        button.mic-btn .icone-parar { display: none; }
+        button.mic-btn.gravando { background: var(--marca); color: #fff; border-color: var(--marca); }
+        button.mic-btn.gravando .icone-mic { display: none; }
+        button.mic-btn.gravando .icone-parar { display: block; }
+        button.mic-btn.gravando .ponto-gravando {
+            width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: pulsar 1s ease-in-out infinite;
+        }
+        button.mic-btn:disabled { border-color: var(--cinza-borda); color: var(--texto-suave); cursor: not-allowed; }
+        @keyframes pulsar { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+
+        .acoes-captura { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+        .acoes-captura button.primario { font-size: 17px; padding: 15px; border-radius: 10px; font-weight: 700; }
+        .importar-ficha { margin-top: 0; }
+        button.btn-importar-ficha { color: var(--marca-escura); border-color: var(--marca); }
+
+        .bloco-endereco-informado { background: var(--marca-clara); border: 1px solid #f7b6c5; border-radius: 10px; padding: 12px 14px; }
+        .bloco-endereco-informado label { color: var(--marca-escura); }
+        .bloco-endereco-informado .dica-campo { font-size: 12px; color: var(--texto-suave); margin-top: 4px; }
+        #endereco_informado { min-height: 56px; background: #fff; }
+
+        @media (min-width: 900px) {
+            /* Revisão: mais largura útil, campos curtos lado a lado. */
+            #screen-revisao .linha-3 { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 760px) {
+            header.topo {
+                grid-template-columns: 1fr auto;
+                grid-template-areas: "marca acoes" "etapas etapas";
+                padding: 10px 14px; gap: 8px 10px;
+            }
+            .logo-lopes { height: 30px; }
+            .topo-marca { gap: 10px; }
+            .topo-titulo { padding-left: 10px; }
+            header.topo .topo-app { font-size: 18px; }
+            .topo-sub { font-size: 11px; }
+            .topo-etapas { justify-content: space-between; gap: 8px; }
+            .passos li .rot { display: none; }
+            .passos li.atual .rot { display: inline; }
+            .link-topo, .btn-sair { padding: 6px 9px; font-size: 12px; }
+            .screen { padding: 16px 14px; }
+            .bloco-captura { padding: 14px; }
+            button.mic-btn { width: 100%; }
+        }
+        .link-topo .rot-curto { display: none; }
+        @media (max-width: 520px) {
+            .link-topo .rot-longo { display: none; }
+            .link-topo .rot-curto { display: inline; }
+            #endereco-completo { min-height: 104px; }
+        }
+        /* Administrador em tela estreita: os três botões ganham uma linha própria,
+           abaixo da marca, para que Liberações/Acessos e Criar usuário caibam inteiros. */
+        @media (max-width: 640px) {
+            header.topo.topo-admin { grid-template-columns: 1fr; grid-template-areas: "marca" "acoes" "etapas"; }
+            header.topo.topo-admin .topo-acoes { justify-self: stretch; }
+            header.topo.topo-admin .topo-acoes > * { flex: 1 1 0; min-width: 0; }
+            header.topo.topo-admin .topo-acoes .link-topo,
+            header.topo.topo-admin .topo-acoes .btn-sair { width: 100%; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; }
+        }
     </style>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
 <body>
     <div class="app">
-        <header class="topo">
-            <h1>ASAP — Cadastro de Imóvel</h1>
-            <div class="topo-status">
-                <div class="passos">
-                    <span id="passo-1" class="ativo"></span>
-                    <span id="passo-2"></span>
-                    <span id="passo-3"></span>
+        <header class="topo{{ auth()->user()?->ehAdministrador() ? ' topo-admin' : '' }}">
+            <div class="topo-marca">
+                <img src="{{ asset('img/logo-lopes-premier.png') }}" alt="Lopes Premier" class="logo-lopes" width="96" height="40">
+                <div class="topo-titulo">
+                    <h1 class="topo-app" style="margin:0">ASAP</h1>
+                    <span class="topo-sub">Cadastro de imóvel</span>
                 </div>
+            </div>
+            <div class="topo-etapas">
+                <ol class="passos" aria-label="Etapas do cadastro">
+                    <li id="passo-1" class="ativo atual"><span class="num">1</span><span class="rot">Descrição</span></li>
+                    <li id="passo-2"><span class="num">2</span><span class="rot">Revisão</span></li>
+                    <li id="passo-3"><span class="num">3</span><span class="rot">Fotos</span></li>
+                </ol>
                 <div class="contador-fotos contador-baixo" id="contador-fotos">0 / 25 fotos</div>
+            </div>
+            <div class="topo-acoes">
+                @if (auth()->user()?->ehAdministrador())
+                    <a href="{{ route('admin.acessos.index') }}" class="link-topo" title="Liberações de acesso"><span class="rot-longo">Liberações de acesso</span><span class="rot-curto">Acessos</span></a>
+                    <a href="{{ route('admin.usuarios.create') }}" class="link-topo link-criar" id="btn-topo-criar-usuario" title="Criar usuário"><svg class="icone-mais" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>Criar usuário</a>
+                @endif
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="btn-sair">Sair</button>
+                </form>
             </div>
         </header>
 
+        {{-- Rascunho ativo: o ID fica na URL (?staging=N) e no localStorage —
+             F5 reabre exatamente este cadastro a partir do backend. --}}
+        <div class="rascunho-ativo" id="rascunho-ativo" hidden>
+            <span>Rascunho <strong>#<span id="rascunho-ativo-id"></span></strong> salvo</span>
+            <span class="rascunho-ativo-salvamento" id="rascunho-ativo-salvamento" role="status" aria-live="polite"></span>
+            <button type="button" class="btn-salvar-novamente" id="btn-salvar-novamente" hidden>Tentar salvar novamente</button>
+            <button type="button" class="link-acao" id="btn-descartar-rascunho">Iniciar novo cadastro</button>
+        </div>
+        <div class="banner-erro" id="banner-restauracao"></div>
+
         {{-- 1. CAPTURA --}}
         <section id="screen-captura" class="screen active">
-            <label for="texto-livre">Descreva o imóvel (fale ou digite)</label>
-            <textarea id="texto-livre" class="captura-textarea" placeholder="Ex.: apartamento 2 quartos em Moema, 75m², com vaga, R$ 650 mil..."></textarea>
-            <button type="button" id="btn-mic" class="mic-btn">🎙️ Falar</button>
+            <div class="bloco-captura">
+                <div class="cabeca">
+                    <div>
+                        <h2><label for="texto-livre" style="font-size:inherit;color:inherit">Descrição do imóvel</label></h2>
+                        <p class="dica">Fale ou digite: tipo, quartos, área, vagas, valor, diferenciais…</p>
+                    </div>
+                    <button type="button" id="btn-mic" class="mic-btn" aria-pressed="false">
+                        <svg class="icone-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+                        <span class="ponto-gravando" aria-hidden="true"></span>
+                        <span class="mic-rotulo">Falar</span>
+                        <svg class="icone-parar" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                    </button>
+                </div>
+                <textarea id="texto-livre" class="captura-textarea" placeholder="Ex.: apartamento 2 quartos em Moema, 75m², com vaga, R$ 650 mil..."></textarea>
+            </div>
 
             {{-- Endereço completo é SEPARADO do relato falado/digitado —
                  extraído por um serviço dedicado (ExtracaoEnderecoService),
                  sempre revisável na próxima tela, nunca inventado se vier
                  incompleto. --}}
-            <label for="endereco-completo">Endereço completo do imóvel *</label>
-            <textarea id="endereco-completo" class="captura-textarea" placeholder="Ex.: Rua Vergueiro, 1000, apto 52, Vila Mariana, São Paulo - SP, CEP 04101-000"></textarea>
-            <div class="erro-msg" id="erro-endereco-completo"></div>
+            <div class="bloco-captura">
+                <div>
+                    <h2><label for="endereco-completo" style="font-size:inherit;color:inherit">Endereço completo do imóvel *</label></h2>
+                    <p class="dica">Rua e número, complemento, bairro, cidade - UF e CEP. Vale este campo, mesmo que a descrição cite outro endereço.</p>
+                </div>
+                <textarea id="endereco-completo" class="captura-textarea" rows="2" placeholder="Ex.: Rua Vergueiro, 1000, apto 52, Vila Mariana, São Paulo - SP, CEP 04101-000"></textarea>
+                <div class="erro-msg" id="erro-endereco-completo"></div>
+            </div>
 
-            <div class="botoes">
+            <div class="acoes-captura">
                 <button type="button" class="primario" id="btn-processar">Processar</button>
+
+            {{-- Entrada alternativa: ficha técnica em PDF com texto
+                 selecionável. Leitura determinística no backend (sem IA,
+                 sem Google); só PREENCHE a revisão — nada é salvo, gerado
+                 ou publicado até o corretor revisar e continuar. --}}
+            <div class="importar-ficha">
+                <span class="importar-ficha-ou">ou</span>
+                <input type="file" id="input-ficha-pdf" accept="application/pdf,.pdf" hidden>
+                <button type="button" class="btn-importar-ficha" id="btn-importar-ficha">Importar ficha técnica em PDF</button>
+                <div class="erro-msg" id="erro-importar-ficha" role="alert"></div>
+            </div>
             </div>
         </section>
 
         {{-- 2. REVISÃO --}}
         <section id="screen-revisao" class="screen">
             <div class="banner-erro" id="aviso-extracao-falhou">Não foi possível extrair os dados automaticamente. Confira e preencha os campos manualmente antes de continuar.</div>
+            <div class="banner-info" id="aviso-ficha-importada" role="status"></div>
 
             <div class="campo">
                 <label for="tipo_imovel">Tipo de imóvel *</label>
@@ -641,6 +1014,12 @@
                  campo "Endereço completo do imóvel" da tela inicial
                  (ExtracaoEnderecoService), mas sempre revisável aqui à mão —
                  nunca inventamos o que não veio confirmado. --}}
+            <div class="campo bloco-endereco-informado">
+                <label for="endereco_informado">Endereço informado (texto original)</label>
+                <textarea id="endereco_informado" data-field rows="2"></textarea>
+                <div class="dica-campo">É o que foi digitado na primeira etapa. Os campos abaixo foram preenchidos a partir dele; confira e corrija se preciso.</div>
+            </div>
+
             <div class="campo">
                 <label for="logradouro">Logradouro</label>
                 <input type="text" id="logradouro" data-field>
@@ -688,8 +1067,8 @@
             </div>
 
             <div class="campo">
-                <label for="nome_edificio">Nome do edifício/condomínio</label>
-                <input type="text" id="nome_edificio" data-field placeholder="Se mencionado — não aparece no título nem na descrição">
+                <label for="nome_edificio">Edifício/Condomínio</label>
+                <input type="text" id="nome_edificio" data-field maxlength="120" placeholder="Nome do edifício ou condomínio (opcional) — nunca entra no título">
                 <div class="erro-msg" id="erro-nome_edificio"></div>
             </div>
 
@@ -768,15 +1147,9 @@
                 </div>
             </div>
 
-            <div class="campo">
-                <label>Reformado?</label>
-                <div class="toggle-grupo" data-toggle="reformado" data-value="">
-                    <button type="button" class="toggle-opcao selecionada" data-valor="">Não informado</button>
-                    <button type="button" class="toggle-opcao" data-valor="1">Sim</button>
-                    <button type="button" class="toggle-opcao" data-valor="0">Não</button>
-                </div>
-            </div>
-
+            {{-- "Reformado?" (booleano legado) foi removido: o estado de
+                 conservação abaixo é a fonte canônica. Registros antigos só
+                 com reformado=1 aparecem aqui como "Reformado". --}}
             <div class="campo">
                 <label for="estado_conservacao">Estado de conservação</label>
                 <select id="estado_conservacao" data-field>
@@ -790,18 +1163,40 @@
             </div>
 
             <div class="campo">
-                <label>Mobiliado?</label>
-                <div class="toggle-grupo" data-toggle="mobiliado" data-value="">
-                    <button type="button" class="toggle-opcao selecionada" data-valor="">Não informado</button>
-                    <button type="button" class="toggle-opcao" data-valor="1">Sim</button>
-                    <button type="button" class="toggle-opcao" data-valor="0">Não</button>
+                <label id="rotulo-condicao_mobilia">Condição da mobília</label>
+                {{-- Três condições distintas, seleção única. "Não informado"
+                     = desconhecida (nunca presumida como "Sem mobília").
+                     Armários planejados não definem a condição. --}}
+                <div class="toggle-grupo" data-toggle="condicao_mobilia" data-value="" role="radiogroup" aria-labelledby="rotulo-condicao_mobilia">
+                    <button type="button" class="toggle-opcao selecionada" data-valor="" role="radio" aria-checked="true">Não informado</button>
+                    <button type="button" class="toggle-opcao" data-valor="mobiliado" role="radio" aria-checked="false">Mobiliado</button>
+                    <button type="button" class="toggle-opcao" data-valor="semimobiliado" role="radio" aria-checked="false">Semimobiliado</button>
+                    <button type="button" class="toggle-opcao" data-valor="sem_mobilia" role="radio" aria-checked="false">Sem mobília</button>
                 </div>
+                <div class="aviso-mobilia" id="aviso-condicao_mobilia"></div>
             </div>
 
             <div class="campo">
                 <label for="chaves">Chaves</label>
                 <input type="text" id="chaves" data-field placeholder="Ex.: com a imobiliária, com o proprietário...">
                 <div class="erro-msg" id="erro-chaves"></div>
+            </div>
+
+            {{-- Só aparece após importar uma ficha técnica: o que a ficha
+                 informa e não tem campo próprio na revisão (ano de
+                 construção; cozinha, vagas fixa/presa, pet, itens,
+                 amenidades...). O texto vai para "Observações do corretor"
+                 e pode ser editado aqui antes de continuar. --}}
+            <div class="dados-ficha" id="dados-ficha" hidden>
+                <div class="campo">
+                    <label for="ano_construcao_ficha">Ano de construção</label>
+                    <input type="number" id="ano_construcao_ficha" min="1800" max="2100" step="1">
+                </div>
+                <div class="campo">
+                    <label for="observacoes_ficha">Informações complementares da ficha</label>
+                    <textarea id="observacoes_ficha" rows="7"></textarea>
+                    <div class="dica-campo">Este texto vai para "Observações do corretor".</div>
+                </div>
             </div>
 
             <div class="banner-erro" id="banner-erro-revisao"></div>
@@ -819,6 +1214,7 @@
             <div class="campo">
                 <label>Fotos do imóvel (mínimo 25)</label>
                 <input type="file" id="input-fotos" accept="image/jpeg,image/png" multiple>
+                <div class="aviso-sem-fotos" id="aviso-sem-fotos" role="status"></div>
                 <div class="status-fotos" id="status-fotos"></div>
                 <div class="aviso-fotos" id="aviso-fotos"></div>
                 <div class="grade-fotos" id="grade-fotos-upload"></div>
@@ -846,6 +1242,16 @@
             <div class="banner-alerta" id="banner-alerta-fotos"></div>
             <div class="lista-alertas-fotos" id="lista-alertas-fotos"></div>
 
+            {{-- Relatório INTERNO da análise fotográfica: recolhido por
+                 padrão, nunca enviado ao anúncio, ao texto copiado, ao
+                 pacote do Prontos nem a qualquer exportação pública. Sem
+                 data-field: não entra no rascunho nem no payload salvo. --}}
+            <details class="analise-interna" id="analise-fotografica-interna" hidden>
+                <summary>Análise fotográfica — uso interno (não vai para o anúncio)</summary>
+                <p class="analise-interna-aviso">Evidência bruta da análise das fotos. Serve apenas para conferência; a descrição usa somente fatos confirmados e comercialmente relevantes.</p>
+                <ul id="lista-analise-fotografica-interna"></ul>
+            </details>
+
             <div class="campo">
                 <label>Diferenciais (preenchidos/complementados pela análise das fotos)</label>
                 <div class="chips" id="chips-diferenciais" data-field>
@@ -872,7 +1278,27 @@
             <div class="campo">
                 <label for="descricao_gerada">Descrição</label>
                 <textarea id="descricao_gerada" data-field rows="4"></textarea>
-                <div class="status-descricao" id="status-descricao"></div>
+                <div class="status-descricao" id="status-descricao" aria-live="polite"></div>
+                {{-- Pontos para o corretor revisar (validador do backend, sem
+                     IA). Refeito a cada salvamento da descrição editada. --}}
+                <div class="revisao-descricao" id="revisao-descricao" aria-live="polite" hidden>
+                    <p class="revisao-descricao-titulo"></p>
+                    <ul class="revisao-descricao-pontos"></ul>
+                </div>
+                <div class="acoes-descricao">
+                    {{-- Mesmo endpoint/job/validação da geração automática
+                         (?regenerar=1): a descrição atual só é substituída
+                         quando a nova é concluída com sucesso. --}}
+                    <button type="button" class="btn-gerar-novamente" id="btn-gerar-descricao-novamente">Gerar descrição novamente</button>
+                </div>
+                <div class="entorno-status" id="entorno-status" aria-live="polite">
+                    <span class="entorno-status-texto" id="entorno-status-texto"></span>
+                    <button type="button" class="btn-pesquisar-entorno" id="btn-pesquisar-entorno">Pesquisar novamente</button>
+                </div>
+                <div class="entorno-resultados" id="entorno-resultados" hidden>
+                    <h4>Dados de entorno encontrados</h4>
+                    <div id="entorno-resultados-lista"></div>
+                </div>
                 <div class="erro-msg" id="erro-descricao_gerada"></div>
             </div>
 
@@ -998,11 +1424,44 @@
     </div>
 
     <script>
+        // Sessão/dispositivo: todas as chamadas à API da mesma origem levam o token CSRF
+        // da sessão; se o servidor recusar o acesso (sessão encerrada ou
+        // dispositivo trocado/revogado), a página sai para o login/aviso.
+        (function () {
+            const fetchOriginal = window.fetch.bind(window);
+            const token = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const URL_LOGIN = @json(route('login'));
+            const URL_PENDENTE = @json(route('acesso.pendente'));
+            const CODIGOS_ACESSO = ['nao_autenticado', 'conta_inativa', 'acesso_pendente', 'navegador_nao_autorizado'];
+
+            window.fetch = async function (recurso, opcoes = {}) {
+                const url = new URL(recurso instanceof Request ? recurso.url : String(recurso), window.location.href);
+                if (url.origin === window.location.origin) {
+                    const headers = new Headers(opcoes.headers || (recurso instanceof Request ? recurso.headers : undefined));
+                    headers.set('X-CSRF-TOKEN', token);
+                    headers.set('X-Requested-With', 'XMLHttpRequest');
+                    opcoes = { ...opcoes, headers, credentials: 'same-origin' };
+                }
+                const resposta = await fetchOriginal(recurso, opcoes);
+                if ((resposta.status === 401 || resposta.status === 403) && url.origin === window.location.origin) {
+                    const corpo = await resposta.clone().json().catch(() => null);
+                    if (corpo && CODIGOS_ACESSO.includes(corpo.codigo)) {
+                        window.location.href = corpo.codigo === 'acesso_pendente' ? URL_PENDENTE : URL_LOGIN;
+                    }
+                }
+                return resposta;
+            };
+        })();
+    </script>
+    <script src="{{ asset('js/asap-rascunho.js') }}?v={{ @filemtime(public_path('js/asap-rascunho.js')) }}"></script>
+    <script src="{{ asset('js/asap-entorno.js') }}?v={{ @filemtime(public_path('js/asap-entorno.js')) }}"></script>
+    <script>
         // URLs absolutas geradas pelo Laravel: funcionam tanto acessando pelo
         // domínio raiz quanto por subpasta (ex.: http://localhost/asap-imoveis/public/asap).
         const URL_EXTRAIR_IMOVEL = @json(url('/api/extrair-imovel'));
         const URL_EXTRAIR_ENDERECO = @json(url('/api/extrair-endereco'));
         const URL_IMOVEIS_STAGING = @json(url('/api/imoveis-staging'));
+        const URL_IMPORTAR_FICHA = @json(url('/api/importar-ficha-tecnica'));
 
         const MINIMO_FOTOS = 25;
 
@@ -1024,11 +1483,60 @@
         const CAMPOS_TEXTO = ['tipo_imovel', 'negociacao', 'utilizacao', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'estado', 'cep', 'nome_edificio', 'vagas_cobertura', 'estado_conservacao'];
         const CAMPOS_NUMERO = ['metragem', 'area_total', 'quartos', 'suites', 'banheiros', 'salas', 'vagas', 'valor', 'condominio', 'iptu'];
         const CAMPOS_TEXTAREA = ['chaves', 'titulo_site', 'descricao_gerada', 'observacoes_corretor'];
-        const TOGGLES = ['em_condominio', 'reformado', 'mobiliado'];
+        const TOGGLES = ['em_condominio', 'condicao_mobilia'];
+
+        // A condição da mobília escolhida pelo corretor (clique ou valor
+        // já salvo no rascunho) nunca é sobrescrita pela extração.
+        let condicaoMobiliaHumana = '';
+
+        const AVISO_REVISAR_MOBILIA = 'Cadastro antigo: confirme a condição da mobília (Mobiliado, Semimobiliado ou Sem mobília).';
+
+        function definirCondicaoMobilia(dados, origem) {
+            const grupo = document.querySelector('[data-toggle="condicao_mobilia"]');
+            const resultado = AsapRascunho.condicaoMobiliaParaTela(dados, { origem, escolhaHumana: condicaoMobiliaHumana });
+            AsapRascunho.aplicarEscolhaUnica(grupo, resultado.valor);
+            if (origem === 'rascunho') {
+                condicaoMobiliaHumana = resultado.valor;
+            }
+            document.getElementById('aviso-condicao_mobilia').textContent = resultado.revisar ? AVISO_REVISAR_MOBILIA : '';
+        }
+
+        // ---- Rascunho ativo: ID na URL (?staging=N) + localStorage ----
+        // Fonte de verdade é SEMPRE o backend: aqui só guardamos QUAL
+        // rascunho reabrir (e em que etapa) depois de um F5.
+        const armazenamentoLocal = (() => {
+            try { return window.localStorage; } catch (e) { return null; }
+        })();
+
+        function registrarRascunhoAtivo(id) {
+            if (!id) return;
+            AsapRascunho.lembrarRascunhoAtivo(armazenamentoLocal, id);
+            try {
+                const novaUrl = AsapRascunho.urlComStaging(window.location.href, id);
+                if (novaUrl !== window.location.href) {
+                    window.history.replaceState(null, '', novaUrl);
+                }
+            } catch (e) {
+                // history indisponível: o localStorage ainda reabre o rascunho.
+            }
+            document.getElementById('rascunho-ativo-id').textContent = id;
+            document.getElementById('rascunho-ativo').hidden = false;
+        }
+
+        function esquecerRascunhoAtivo({ limparUrl }) {
+            AsapRascunho.esquecerRascunhoAtivo(armazenamentoLocal, imovelStagingId);
+            if (limparUrl) {
+                try {
+                    window.history.replaceState(null, '', AsapRascunho.urlComStaging(window.location.href, null));
+                } catch (e) { /* sem history: nada a limpar */ }
+            }
+            document.getElementById('rascunho-ativo').hidden = true;
+        }
 
         function mostrarTela(id) {
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             document.getElementById(id).classList.add('active');
+            if (imovelStagingId) AsapRascunho.lembrarEtapa(armazenamentoLocal, imovelStagingId, id);
 
             const passos = {
                 'screen-captura': 1,
@@ -1039,7 +1547,10 @@
             };
             const ativo = passos[id] || 1;
             [1, 2, 3].forEach(n => {
-                document.getElementById('passo-' + n).classList.toggle('ativo', n <= ativo);
+                const passo = document.getElementById('passo-' + n);
+                passo.classList.toggle('ativo', n <= ativo);
+                passo.classList.toggle('atual', n === ativo);
+                if (n === ativo) passo.setAttribute('aria-current', 'step'); else passo.removeAttribute('aria-current');
             });
         }
 
@@ -1072,15 +1583,26 @@
             };
             recognition.onerror = () => pararGravacao();
             recognition.onend = () => pararGravacao();
-        } else {
+        }
+
+        // Só o rótulo muda: o ícone fica no botão.
+        function estadoMic(estado) {
+            const rotulo = btnMic.querySelector('.mic-rotulo');
+            btnMic.classList.toggle('gravando', estado === 'gravando');
+            btnMic.setAttribute('aria-pressed', estado === 'gravando' ? 'true' : 'false');
+            rotulo.textContent = estado === 'gravando' ? 'Gravando… toque para parar'
+                : estado === 'indisponivel' ? 'Ditado indisponível neste navegador' : 'Falar';
+            btnMic.title = estado === 'gravando' ? 'Parar a gravação' : (estado === 'indisponivel' ? 'Use o Chrome ou o Edge para ditar' : 'Ditar a descrição');
+        }
+
+        if (!SpeechRecognitionAPI) {
             btnMic.disabled = true;
-            btnMic.textContent = '🎙️ Ditado por voz indisponível neste navegador';
+            estadoMic('indisponivel');
         }
 
         function pararGravacao() {
             gravando = false;
-            btnMic.classList.remove('gravando');
-            btnMic.textContent = '🎙️ Falar';
+            estadoMic('parado');
         }
 
         btnMic.addEventListener('click', () => {
@@ -1092,9 +1614,12 @@
             }
             gravando = true;
             transcricaoFinal = textoLivre.value.trim() ? textoLivre.value.trim() + ' ' : '';
-            btnMic.classList.add('gravando');
-            btnMic.textContent = '⏹️ Gravando... toque para parar';
-            recognition.start();
+            estadoMic('gravando');
+            try {
+                recognition.start();
+            } catch (e) {
+                pararGravacao();
+            }
         });
 
         // ---- Preenche a tela de Revisão a partir dos dados extraídos pela IA ----
@@ -1152,7 +1677,8 @@
             atualizarDestaqueVazios();
         }
 
-        function preencherRevisaoComDados(dados) {
+        function preencherRevisaoComDados(dados, origem = 'rascunho') {
+            definirValor('endereco_informado', dados.endereco_informado || (origem === 'rascunho' ? montarEnderecoCompleto(dados) : ''));
             definirValor('tipo_imovel', dados.tipo_imovel);
             definirValor('negociacao', dados.negociacao);
             definirValor('utilizacao', dados.utilizacao);
@@ -1182,9 +1708,8 @@
                 definirValor('iptu', dados.iptu);
             }
             definirToggleValor('em_condominio', dados.em_condominio);
-            definirToggleValor('reformado', dados.reformado);
-            definirValor('estado_conservacao', dados.estado_conservacao);
-            definirToggleValor('mobiliado', dados.mobiliado);
+            definirValor('estado_conservacao', AsapRascunho.estadoConservacaoParaTela(dados));
+            definirCondicaoMobilia(dados, origem);
             definirValor('chaves', dados.chaves);
             definirDiferenciais(dados.diferenciais);
             definirValor('observacoes_corretor', dados.observacoes_corretor);
@@ -1197,6 +1722,14 @@
         // do relato possa ter capturado. Nunca inventa: se vier incompleto
         // ou de baixa confiança, o banner de aviso pede revisão manual — os
         // campos continuam editáveis na tela seguinte.
+        const AVISO_EXTRACAO_PADRAO = document.getElementById('aviso-extracao-falhou').textContent;
+
+        // "Endereço informado" editado na revisão volta para a primeira
+        // etapa: ao voltar, o campo inferior mostra o mesmo texto.
+        document.getElementById('endereco_informado').addEventListener('input', (evento) => {
+            document.getElementById('endereco-completo').value = evento.target.value;
+        });
+
         document.getElementById('btn-processar').addEventListener('click', async () => {
             const btnProcessar = document.getElementById('btn-processar');
             const aviso = document.getElementById('aviso-extracao-falhou');
@@ -1206,6 +1739,8 @@
 
             aviso.classList.remove('active');
             erroEndereco.textContent = '';
+            document.getElementById('aviso-ficha-importada').classList.remove('active');
+            mostrarDadosFicha(null);
 
             if (!enderecoCompleto) {
                 erroEndereco.textContent = 'Informe o endereço completo do imóvel antes de continuar.';
@@ -1215,8 +1750,15 @@
             btnProcessar.disabled = true;
             btnProcessar.textContent = 'Processando...';
 
+            // O endereço DIGITADO nunca se perde: vai para "Endereço
+            // informado" na revisão (e para o rascunho), independente do que
+            // a extração devolver. Antes, se /api/extrair-endereco falhasse
+            // (IA fora, resposta inválida → HTTP 500), "dadosCombinados"
+            // ficava vazio e a revisão abria sem nenhum dado de endereço.
             let dadosCombinados = {};
             let houveFalha = false;
+            let enderecoSemConsulta = false;
+            const COMPONENTES_ENDERECO = ['logradouro', 'numero', 'sem_numero', 'complemento', 'bairro', 'cidade', 'estado', 'cep'];
 
             try {
                 const respostaEndereco = await fetch(URL_EXTRAIR_ENDERECO, {
@@ -1228,13 +1770,17 @@
                 if (!respostaEndereco.ok) throw new Error('extracao_endereco_falhou');
 
                 const dadosEndereco = await respostaEndereco.json();
-                dadosCombinados = { ...dadosCombinados, ...dadosEndereco };
+                COMPONENTES_ENDERECO.forEach(campo => {
+                    if (dadosEndereco[campo] !== undefined) dadosCombinados[campo] = dadosEndereco[campo];
+                });
 
-                // "completo: false" = a IA não conseguiu extrair um endereço
-                // confiável — nunca finge que está tudo certo, pede revisão.
-                if (dadosEndereco.completo === false) houveFalha = true;
+                // Consulta indisponível: o servidor leu o que deu do próprio
+                // texto. "completo: false": pede conferência — nunca finge
+                // que está tudo certo.
+                if (dadosEndereco.consulta_indisponivel) enderecoSemConsulta = true;
+                else if (dadosEndereco.completo === false) houveFalha = true;
             } catch (e) {
-                houveFalha = true;
+                enderecoSemConsulta = true;
             }
 
             if (texto) {
@@ -1261,16 +1807,95 @@
                 }
             }
 
-            preencherRevisaoComDados(dadosCombinados);
+            dadosCombinados.endereco_informado = enderecoCompleto;
+            preencherRevisaoComDados(dadosCombinados, 'extracao');
 
             btnProcessar.disabled = false;
             btnProcessar.textContent = 'Processar';
-            if (houveFalha) {
+            if (enderecoSemConsulta) {
+                aviso.textContent = 'Não foi possível consultar o serviço de endereço agora. Os campos abaixo foram preenchidos a partir do endereço digitado: confira antes de continuar.';
+                aviso.classList.add('active');
+            } else if (houveFalha) {
+                aviso.textContent = AVISO_EXTRACAO_PADRAO;
                 aviso.classList.add('active');
             }
             mostrarTela('screen-revisao');
             atualizarDestaqueVazios();
         });
+
+        // ---- 1 -> 2: Importar ficha técnica em PDF ----
+        // Leitura determinística no backend (sem IA, sem Google, nada
+        // salvo): só preenche a revisão. O rascunho só é criado quando o
+        // corretor revisa e clica em Continuar; fotos, análise e geração
+        // seguem o fluxo atual, sempre acionadas por ele.
+        function mostrarDadosFicha(dados) {
+            const bloco = document.getElementById('dados-ficha');
+            const ano = document.getElementById('ano_construcao_ficha');
+            const observacoes = document.getElementById('observacoes_ficha');
+            ano.value = dados && dados.ano_construcao ? dados.ano_construcao : '';
+            observacoes.value = (dados && dados.observacoes_corretor) || '';
+            bloco.hidden = !dados;
+        }
+
+        document.getElementById('btn-importar-ficha').addEventListener('click', () => {
+            document.getElementById('input-ficha-pdf').click();
+        });
+
+        document.getElementById('input-ficha-pdf').addEventListener('change', async (evento) => {
+            const input = evento.target;
+            const arquivo = input.files && input.files[0];
+            const btn = document.getElementById('btn-importar-ficha');
+            const erro = document.getElementById('erro-importar-ficha');
+            erro.textContent = '';
+            if (!arquivo) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Lendo ficha...';
+            let resultado;
+            try {
+                const formData = new FormData();
+                formData.append('ficha', arquivo);
+                const resposta = await fetch(URL_IMPORTAR_FICHA, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: formData,
+                });
+                resultado = AsapRascunho.resultadoImportacaoFicha(resposta.status, await resposta.json().catch(() => ({})));
+            } catch (e) {
+                resultado = AsapRascunho.resultadoImportacaoFicha(0, null);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Importar ficha técnica em PDF';
+                input.value = '';
+            }
+
+            if (!resultado.ok) {
+                erro.textContent = resultado.mensagem;
+                return;
+            }
+
+            // A ficha preenche o cadastro inteiro, endereço incluído: o texto de
+            // conferência e o campo da primeira etapa passam a ser o da ficha.
+            const enderecoDaFicha = montarEnderecoCompleto(resultado.dados);
+            if (enderecoDaFicha) document.getElementById('endereco-completo').value = enderecoDaFicha;
+            preencherRevisaoComDados({ ...resultado.dados, endereco_informado: enderecoDaFicha || document.getElementById('endereco-completo').value.trim() }, 'extracao');
+            mostrarDadosFicha(resultado.dados);
+            document.getElementById('aviso-extracao-falhou').classList.remove('active');
+            const aviso = document.getElementById('aviso-ficha-importada');
+            aviso.textContent = resultado.mensagem || 'Ficha importada. Revise os dados antes de continuar.';
+            aviso.classList.add('active');
+            mostrarTela('screen-revisao');
+            atualizarDestaqueVazios();
+        });
+
+        // O texto complementar da ficha é editável na revisão e espelha
+        // "Observações do corretor" (campo salvo no rascunho).
+        document.getElementById('observacoes_ficha').addEventListener('input', (evento) => {
+            const observacoes = document.getElementById('observacoes_corretor');
+            observacoes.value = evento.target.value;
+            observacoes.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        document.getElementById('ano_construcao_ficha').addEventListener('input', registrarAlteracao);
 
         // ---- Destaque de campos vazios ----
         function atualizarDestaqueVazios() {
@@ -1303,27 +1928,35 @@
         document.querySelectorAll('[data-field]').forEach(el => {
             el.addEventListener('input', atualizarDestaqueVazios);
             el.addEventListener('change', atualizarDestaqueVazios);
+            el.addEventListener('input', registrarAlteracao);
+            el.addEventListener('change', registrarAlteracao);
         });
 
         document.getElementById('iptu_isento').addEventListener('change', (evento) => {
             aplicarIptuIsento(evento.target.checked);
+            registrarAlteracao(evento);
         });
 
-        document.getElementById('sem_numero').addEventListener('change', () => {
+        document.getElementById('sem_numero').addEventListener('change', (evento) => {
             if (document.getElementById('sem_numero').checked) {
                 document.getElementById('numero').value = '';
             }
             atualizarDestaqueVazios();
+            registrarAlteracao(evento);
         });
 
         // ---- Toggles de 3 estados (não informado / sim / não) ----
         document.querySelectorAll('.toggle-grupo').forEach(grupo => {
             grupo.querySelectorAll('.toggle-opcao').forEach(opcao => {
                 opcao.addEventListener('click', () => {
-                    grupo.querySelectorAll('.toggle-opcao').forEach(o => o.classList.remove('selecionada'));
-                    opcao.classList.add('selecionada');
-                    grupo.dataset.value = opcao.dataset.valor;
+                    // Seleção única: marca só a opção clicada.
+                    AsapRascunho.aplicarEscolhaUnica(grupo, opcao.dataset.valor);
+                    if (grupo.dataset.toggle === 'condicao_mobilia') {
+                        condicaoMobiliaHumana = opcao.dataset.valor;
+                        document.getElementById('aviso-condicao_mobilia').textContent = '';
+                    }
                     atualizarDestaqueVazios();
+                    registrarAlteracao();
                 });
             });
         });
@@ -1333,6 +1966,7 @@
             chip.addEventListener('click', () => {
                 chip.classList.toggle('selecionado');
                 atualizarDestaqueVazios();
+                registrarAlteracao();
             });
         });
 
@@ -1349,12 +1983,29 @@
             const v = document.querySelector(`[data-toggle="${nome}"]`).dataset.value;
             return v === '' ? null : v === '1';
         }
+        function valorEscolha(nome) {
+            const v = document.querySelector(`[data-toggle="${nome}"]`).dataset.value;
+            return v === '' ? null : v;
+        }
+
+        // Título/descrição só são enviados no PUT quando o corretor os
+        // editou (ver AsapRascunho.aplicarCamposEditaveis) — o texto da IA
+        // mora no backend e nunca pode ser apagado por um salvamento feito
+        // antes de o polling trazê-lo para a tela.
+        const camposTextoEditados = { titulo_site: false, descricao_gerada: false };
 
         function montarPayload() {
-            return {
-                // TODO: substituir por auth real quando disponível (item de auth por corretor depende da TI).
-                corretor_id: 1,
+            const payload = AsapRascunho.aplicarCamposEditaveis(montarPayloadCompleto(), {
+                titulo_site: document.getElementById('titulo_site').value,
+                descricao_gerada: document.getElementById('descricao_gerada').value,
+            }, camposTextoEditados);
+            // Ano de construção vindo da ficha técnica: só é enviado quando
+            // preenchido (vazio nunca apaga um ano já salvo).
+            return AsapRascunho.aplicarAnoConstrucao(payload, document.getElementById('ano_construcao_ficha').value);
+        }
 
+        function montarPayloadCompleto() {
+            return {
                 tipo_imovel: valorTexto('tipo_imovel'),
                 negociacao: valorTexto('negociacao'),
                 utilizacao: valorTexto('utilizacao'),
@@ -1362,6 +2013,7 @@
                 numero: valorTexto('numero'),
                 sem_numero: document.getElementById('sem_numero').checked,
                 complemento: valorTexto('complemento'),
+                endereco_informado: valorTexto('endereco_informado'),
                 bairro: valorTexto('bairro'),
                 cidade: valorTexto('cidade'),
                 estado: valorTexto('estado'),
@@ -1383,9 +2035,8 @@
                 iptu_isento: document.getElementById('iptu_isento').checked,
 
                 em_condominio: valorToggle('em_condominio'),
-                reformado: valorToggle('reformado'),
                 estado_conservacao: valorTexto('estado_conservacao'),
-                mobiliado: valorToggle('mobiliado'),
+                condicao_mobilia: valorEscolha('condicao_mobilia'),
 
                 chaves: valorTexto('chaves'),
                 diferenciais: [...document.querySelectorAll('#chips-diferenciais .chip.selecionado')].map(c => c.dataset.valor),
@@ -1412,34 +2063,89 @@
             contador.classList.toggle('contador-baixo', totalFotos < MINIMO_FOTOS);
 
             document.getElementById('btn-analisar-fotos').disabled = totalFotos < MINIMO_FOTOS;
+            document.getElementById('aviso-sem-fotos').textContent = AsapRascunho.avisoFotos(totalFotos);
         }
 
         // ---- Salva o registro em modo rascunho (cria na primeira vez, atualiza depois) ----
-        async function salvarRascunho() {
+        async function salvarRascunho(opcoes = {}) {
+            cancelarAutosave();
             const payload = montarPayload();
 
-            const resposta = imovelStagingId
-                ? await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify(payload),
-                })
-                : await fetch(URL_IMOVEIS_STAGING, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify(payload),
-                });
-
-            if (!resposta.ok) {
-                const erro = new Error('salvar_rascunho_falhou');
-                erro.resposta = resposta;
-                throw erro;
-            }
-
-            const dados = await resposta.json();
+            // PUT no staging ativo (ID da URL/rascunho) ou POST se ainda
+            // não existe. Erro HTTP lança com a resposta original.
+            const dados = await AsapRascunho.enviarRascunho({
+                fetch: (...args) => fetch(...args),
+                base: URL_IMOVEIS_STAGING,
+                id: imovelStagingId,
+                payload,
+                keepalive: opcoes.keepalive,
+            });
             imovelStagingId = dados.id;
+            registrarRascunhoAtivo(imovelStagingId);
+
+            // O que foi enviado agora está no backend — só continua
+            // "editado" se o corretor digitou mais alguma coisa durante o PUT.
+            ['titulo_site', 'descricao_gerada'].forEach(campo => {
+                if (campo in payload && (document.getElementById(campo).value.trim() || null) === payload[campo]) {
+                    camposTextoEditados[campo] = false;
+                }
+            });
+            houveAlteracaoNaoSalva = false;
+            mostrarStatusSalvamento({ tipo: 'salvo', texto: 'alterações salvas' });
+            // Descrição editada à mão: pontos refeitos pelo backend, sem IA.
+            if ('revisao_descricao' in dados) renderizarRevisaoDescricao(dados);
             return dados;
         }
+
+        // ---- Autosave: toda edição de um rascunho JÁ criado é persistida
+        // (debounce) — F5 nunca perde o que o corretor digitou. Nunca cria
+        // rascunho novo (isso continua só no "Continuar"/upload de fotos).
+        const ATRASO_AUTOSAVE_MS = 1500;
+        let houveAlteracaoNaoSalva = false;
+        let restaurandoRascunho = false;
+
+        // Indicador honesto: "alterações salvas" só depois de HTTP 2xx; em
+        // erro, o motivo REAL (validação 422, HTTP 5xx ou sem conexão) e o
+        // botão para tentar de novo — nunca um "não salvas" mudo.
+        function mostrarStatusSalvamento(status) {
+            const indicador = document.getElementById('rascunho-ativo-salvamento');
+            indicador.textContent = status.texto;
+            indicador.classList.toggle('erro-salvamento', status.tipo === 'erro');
+            document.getElementById('btn-salvar-novamente').hidden = status.tipo !== 'erro';
+        }
+
+        const autosave = AsapRascunho.criarAutosave({
+            salvar: () => salvarRascunho(),
+            atrasoMs: ATRASO_AUTOSAVE_MS,
+            aoMudarStatus: mostrarStatusSalvamento,
+        });
+
+        function cancelarAutosave() {
+            autosave.cancelar();
+        }
+
+        function registrarAlteracao(evento) {
+            if (restaurandoRascunho) return;
+            const id = evento && evento.target && evento.target.id;
+            if (id === 'titulo_site' || id === 'descricao_gerada') {
+                camposTextoEditados[id] = true;
+            }
+            if (!imovelStagingId) return;
+            houveAlteracaoNaoSalva = true;
+            autosave.registrar();
+        }
+
+        document.getElementById('btn-salvar-novamente').addEventListener('click', () => {
+            if (imovelStagingId) autosave.tentarNovamente();
+        });
+
+        // Fechou/recarregou com edição pendente: envia já (keepalive
+        // sobrevive ao unload da página).
+        window.addEventListener('pagehide', () => {
+            if (imovelStagingId && houveAlteracaoNaoSalva) {
+                salvarRascunho({ keepalive: true }).catch(() => {});
+            }
+        });
 
         // Garante que exista um rascunho salvo antes do primeiro upload de fotos.
         async function garantirRascunhoCriado() {
@@ -1964,7 +2670,36 @@
         });
 
         // ---- 1. Revisão (dados objetivos) -> 2. Fotos ----
-        document.getElementById('btn-revisao-voltar').addEventListener('click', () => mostrarTela('screen-captura'));
+        // Toda troca de etapa de um rascunho já criado persiste antes o que
+        // está na tela — se o salvamento falhar, o corretor fica onde está
+        // (com a mensagem) em vez de perder a edição silenciosamente.
+        async function salvarAntesDeTrocarEtapa(bannerEl) {
+            if (!imovelStagingId) return true;
+            bannerEl.classList.remove('active');
+            try {
+                await salvarRascunho();
+                return true;
+            } catch (e) {
+                let mensagem = 'Não foi possível salvar as alterações. Tente novamente.';
+                if (e.resposta && e.resposta.status === 422) {
+                    const dadosErro = await e.resposta.json().catch(() => ({}));
+                    Object.entries(dadosErro.errors || {}).forEach(([campo, mensagens]) => {
+                        const el = document.getElementById('erro-' + campo);
+                        if (el) el.textContent = mensagens.join(' ');
+                    });
+                    mensagem = dadosErro.message || 'Corrija os campos destacados antes de mudar de etapa.';
+                }
+                bannerEl.textContent = mensagem;
+                bannerEl.classList.add('active');
+                return false;
+            }
+        }
+
+        document.getElementById('btn-revisao-voltar').addEventListener('click', async () => {
+            if (await salvarAntesDeTrocarEtapa(document.getElementById('banner-erro-revisao'))) {
+                mostrarTela('screen-captura');
+            }
+        });
 
         document.getElementById('btn-revisao-continuar').addEventListener('click', async () => {
             const btn = document.getElementById('btn-revisao-continuar');
@@ -2010,7 +2745,11 @@
         });
 
         // ---- 3. Analisar fotos -> 4. Revisão final ----
-        document.getElementById('btn-fotos-voltar').addEventListener('click', () => mostrarTela('screen-revisao'));
+        document.getElementById('btn-fotos-voltar').addEventListener('click', async () => {
+            if (await salvarAntesDeTrocarEtapa(document.getElementById('banner-erro-analise'))) {
+                mostrarTela('screen-revisao');
+            }
+        });
 
         // Aplica o resultado de analisar-fotos() na revisão final: fotos+capa,
         // alertas, e diferenciais complementados pela IA. Só populamos isso
@@ -2032,6 +2771,22 @@
         // nenhum identificador embutido — o backend já garante isso, mas o
         // texto nunca é montado aqui concatenando id nenhum. Alertas gerais
         // (sem foto_id) continuam permitidos, só sem miniatura/número.
+        // Observações brutas da análise fotográfica: só no bloco interno
+        // recolhido (textContent — nunca HTML), nunca em campo do anúncio.
+        function renderizarAnaliseFotograficaInterna(observacoes) {
+            const bloco = document.getElementById('analise-fotografica-interna');
+            const lista = document.getElementById('lista-analise-fotografica-interna');
+            const itens = Array.isArray(observacoes) ? observacoes.filter(o => typeof o === 'string' && o.trim() !== '') : [];
+            lista.innerHTML = '';
+            itens.forEach(texto => {
+                const li = document.createElement('li');
+                li.textContent = texto;
+                lista.appendChild(li);
+            });
+            bloco.open = false;
+            bloco.hidden = itens.length === 0;
+        }
+
         function renderizarAlertasFotos(alertas) {
             const lista = document.getElementById('lista-alertas-fotos');
             lista.innerHTML = '';
@@ -2069,6 +2824,7 @@
             atualizarBadgesCapa();
 
             renderizarAlertasFotos(dados.alertas_fotos_normalizados || []);
+            renderizarAnaliseFotograficaInterna(dados.observacoes_visuais);
 
             // diferenciais_uniao é calculado no backend a cada resposta —
             // união (sem duplicatas) entre o que veio da fala/digitação
@@ -2077,108 +2833,302 @@
             // análises antigas). É isso, não "diferenciais" puro, que a
             // revisão final precisa exibir.
             definirDiferenciais(dados.diferenciais_uniao);
+            renderizarEntornoStatus(dados.entorno_status);
             atualizarDestaqueVazios();
         }
 
-        // ---- Geração assíncrona da descrição (título é síncrono/imediato) ----
-        let pollingDescricaoTimeoutId = null;
-
-        function pararPollingDescricao() {
-            if (pollingDescricaoTimeoutId) {
-                clearTimeout(pollingDescricaoTimeoutId);
-                pollingDescricaoTimeoutId = null;
-            }
+        // ---- Entorno: categoria sem dado nunca vira texto público ----
+        // Só aviso interno + "Pesquisar novamente" (reutiliza o endpoint de
+        // enriquecimento com ?forcar=1). A descrição já gerada/editada não é
+        // tocada pela pesquisa: para incluir os dados novos, o corretor usa
+        // "Gerar descrição novamente" (a atual só é trocada no sucesso).
+        function renderizarResultadosEntorno(entornoStatus) {
+            const painel = document.getElementById('entorno-resultados');
+            const lista = document.getElementById('entorno-resultados-lista');
+            if (!painel || !lista) return;
+            const resultados = AsapEntorno.resultadosEntorno(entornoStatus);
+            lista.innerHTML = '';
+            resultados.forEach(categoria => {
+                const bloco = document.createElement('div');
+                bloco.className = 'entorno-resultados-categoria';
+                bloco.dataset.categoria = categoria.chave;
+                const titulo = document.createElement('strong');
+                titulo.textContent = categoria.rotulo;
+                const itens = document.createElement('ul');
+                categoria.itens.forEach(texto => {
+                    const li = document.createElement('li');
+                    li.textContent = texto; // dado externo: nunca innerHTML
+                    itens.appendChild(li);
+                });
+                bloco.append(titulo, itens);
+                lista.appendChild(bloco);
+            });
+            painel.hidden = resultados.length === 0;
         }
 
-        function renderizarStatusDescricao(status, erro) {
+        function renderizarEntornoStatus(entornoStatus, mensagemExtra) {
+            const caixa = document.getElementById('entorno-status');
+            if (!caixa) return;
+            // Falha na pesquisa (status null) não apaga resultados já exibidos.
+            if (entornoStatus) renderizarResultadosEntorno(entornoStatus);
+            const resumo = AsapEntorno.resumirEntorno(entornoStatus);
+            const texto = [resumo.mensagem, mensagemExtra || ''].filter(Boolean).join(' ');
+            document.getElementById('entorno-status-texto').textContent = texto;
+            document.getElementById('btn-pesquisar-entorno').hidden = !resumo.podePesquisar;
+            caixa.classList.toggle('ativo', resumo.exibir || Boolean(mensagemExtra));
+        }
+
+        async function pesquisarEntornoNovamente() {
+            if (!imovelStagingId) return;
+            const botao = document.getElementById('btn-pesquisar-entorno');
+            botao.disabled = true;
+            botao.textContent = 'Pesquisando...';
+            try {
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/enriquecer-localizacao?forcar=1`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok) {
+                    renderizarEntornoStatus(null, dados.message || 'Não foi possível pesquisar o entorno agora. Tente novamente.');
+                    return;
+                }
+                const descricaoPreenchida = document.getElementById('descricao_gerada').value.trim() !== '';
+                const aposPesquisa = AsapEntorno.aposPesquisaBemSucedida(dados.entorno_status, descricaoPreenchida);
+                renderizarEntornoStatus(dados.entorno_status, aposPesquisa.mensagem);
+                if (aposPesquisa.oferecerRegeneracao) {
+                    document.getElementById('btn-gerar-descricao-novamente').focus();
+                }
+            } catch (e) {
+                renderizarEntornoStatus(null, 'Não foi possível pesquisar o entorno agora. Tente novamente.');
+            } finally {
+                botao.disabled = false;
+                botao.textContent = 'Pesquisar novamente';
+            }
+        }
+        document.getElementById('btn-pesquisar-entorno').addEventListener('click', pesquisarEntornoNovamente);
+
+        // ---- Geração assíncrona da descrição (título é síncrono/imediato) ----
+        // A decisão (preencher? parar? mostrar erro?) é pura e testada em
+        // tests/js — AsapRascunho.decidirDescricao. O polling é um ciclo
+        // único e cancelável (AsapRascunho.criarPolling): respostas de um
+        // ciclo cancelado são descartadas e uma falha ao aplicar na tela
+        // nunca mata o ciclo em silêncio.
+        const pollingDescricao = AsapRascunho.criarPolling({
+            intervaloMs: 3000,
+            // Consulta pendurada é abandonada (e abortada) — nunca prende a
+            // tela em "Gerando descrição...".
+            tempoLimiteMs: 15000,
+            consultar: async () => {
+                if (!imovelStagingId) return null;
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/status-descricao`, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                    signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(15000) : undefined,
+                });
+                if (!resposta.ok) return null; // falha transitória: tenta no próximo ciclo
+                return await resposta.json();
+            },
+            aoReceber: (dados) => aplicarStatusDescricao(dados),
+        });
+
+        function pararPollingDescricao() {
+            pollingDescricao.parar();
+        }
+
+        // Aba em segundo plano tem timers estrangulados pelo navegador —
+        // ao voltar, consulta na hora em vez de esperar o próximo ciclo.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') pollingDescricao.verificarAgora();
+        });
+
+        function renderizarStatusDescricao(exibir, erro, aoTentarNovamente = tentarNovamenteDescricao) {
             const statusEl = document.getElementById('status-descricao');
             if (!statusEl) return;
 
-            if (status === 'pendente' || status === 'processando') {
+            if (exibir === 'gerando') {
                 statusEl.innerHTML = '<span class="status-descricao-texto">Gerando descrição...</span>';
                 return;
             }
 
-            if (status === 'erro') {
+            if (exibir === 'erro') {
                 statusEl.innerHTML = `
-                    <span class="status-descricao-texto status-descricao-erro">${erro || 'Não foi possível gerar a descrição.'}</span>
+                    <span class="status-descricao-texto status-descricao-erro"></span>
                     <button type="button" class="btn-tentar-novamente" id="btn-tentar-novamente-descricao">Tentar novamente</button>
                 `;
-                document.getElementById('btn-tentar-novamente-descricao').addEventListener('click', tentarNovamenteDescricao);
+                statusEl.querySelector('.status-descricao-erro').textContent = erro || 'Não foi possível gerar a descrição.';
+                document.getElementById('btn-tentar-novamente-descricao').addEventListener('click', aoTentarNovamente);
                 return;
             }
 
             statusEl.innerHTML = '';
         }
 
-        // Aplica o resultado (imediato, de um POST, OU de um GET de polling) —
-        // nunca sobrescreve texto que o corretor já digitou no campo, e nunca
-        // deixa o campo vazio sem alguma explicação visível (status ou erro).
+        // Aplica na TELA uma resposta (POST de geração, GET de polling ou
+        // GET completo da restauração). Nunca sobrescreve texto já
+        // presente no campo. Devolve true se ainda há geração em andamento.
+        // Lista "Revise os pontos abaixo" (texto seguro: textContent).
+        function renderizarRevisaoDescricao(dados) {
+            const bloco = document.getElementById('revisao-descricao');
+            if (!bloco) return;
+            const revisao = AsapRascunho.decidirRevisaoDescricao(dados);
+            bloco.hidden = !revisao.visivel;
+            bloco.querySelector('.revisao-descricao-titulo').textContent = revisao.mensagem;
+            const lista = bloco.querySelector('.revisao-descricao-pontos');
+            lista.replaceChildren(...revisao.pontos.map((ponto) => {
+                const item = document.createElement('li');
+                item.textContent = ponto;
+                return item;
+            }));
+        }
+
         function aplicarStatusDescricao(dados) {
+            renderizarRevisaoDescricao(dados);
             const campoTitulo = document.getElementById('titulo_site');
             const campoDescricao = document.getElementById('descricao_gerada');
 
-            if (campoTitulo && campoTitulo.value.trim() === '' && dados.titulo_site) {
-                campoTitulo.value = dados.titulo_site;
-            }
+            const decisao = AsapRascunho.decidirDescricao({
+                titulo: campoTitulo.value,
+                descricao: campoDescricao.value,
+            }, dados);
 
-            if (campoDescricao && campoDescricao.value.trim() === '' && dados.descricao_gerada) {
-                campoDescricao.value = dados.descricao_gerada;
-            }
+            // Status primeiro: uma falha ao mexer nos demais campos nunca
+            // pode deixar "Gerando descrição..." na tela depois de um erro.
+            renderizarStatusDescricao(decisao.exibir, decisao.erro);
+
+            if (decisao.titulo !== null) campoTitulo.value = decisao.titulo;
+            if (decisao.descricao !== null) campoDescricao.value = decisao.descricao;
 
             atualizarDestaqueVazios();
 
-            if (campoDescricao && campoDescricao.value.trim() !== '') {
-                // Já tem conteúdo (da IA ou do corretor) — nada mais a mostrar/aguardar.
-                renderizarStatusDescricao(null, null);
-                pararPollingDescricao();
-                return;
-            }
-
-            renderizarStatusDescricao(dados.descricao_geracao_status, dados.descricao_geracao_erro);
-
-            if (dados.descricao_geracao_status === 'pendente' || dados.descricao_geracao_status === 'processando') {
-                agendarPollingDescricao();
-            } else {
-                pararPollingDescricao();
-            }
+            return decisao.continuarPolling;
         }
 
-        function agendarPollingDescricao() {
-            pararPollingDescricao();
-            pollingDescricaoTimeoutId = setTimeout(async () => {
-                if (!imovelStagingId) return;
-                try {
-                    const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/status-descricao`, {
-                        headers: { 'Accept': 'application/json' },
-                    });
-                    if (resposta.ok) {
-                        aplicarStatusDescricao(await resposta.json());
-                    } else {
-                        agendarPollingDescricao();
-                    }
-                } catch (erroPolling) {
-                    console.error('Falha ao consultar status da descrição:', erroPolling);
-                    agendarPollingDescricao();
-                }
-            }, 3000);
+        // Para chamadas FORA do ciclo de polling: aplica e liga/desliga o polling.
+        function processarStatusDescricao(dados) {
+            if (aplicarStatusDescricao(dados)) {
+                pollingDescricao.iniciar();
+            } else {
+                pollingDescricao.parar();
+            }
         }
 
         async function tentarNovamenteDescricao() {
             if (!imovelStagingId) return;
-            renderizarStatusDescricao('processando', null);
+            renderizarStatusDescricao('gerando', null);
             try {
                 const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/gerar-titulo-descricao`, {
                     method: 'POST',
                     headers: { 'Accept': 'application/json' },
                 });
                 if (resposta.ok) {
-                    aplicarStatusDescricao(await resposta.json());
+                    processarStatusDescricao(await resposta.json());
+                } else {
+                    renderizarStatusDescricao('erro', 'Não foi possível iniciar a geração da descrição.');
                 }
             } catch (erroTentativa) {
                 console.error('Falha ao tentar gerar a descrição novamente:', erroTentativa);
+                renderizarStatusDescricao('erro', 'Não foi possível conectar ao servidor.');
             }
         }
+
+        // ---- "Gerar descrição novamente" ----
+        // Fluxo REAL de geração (mesmo endpoint, job, fatos consolidados e
+        // validação), com ?regenerar=1: o corretor não apaga nada. A
+        // descrição atual fica na tela (somente leitura) e no banco até a
+        // nova ser concluída; em falha, continua intacta e o motivo real
+        // aparece com "Tentar novamente".
+        const BOTAO_REGENERAR_TEXTO = 'Gerar descrição novamente';
+        let regenerandoDescricao = false;
+
+        function definirRegenerando(ativo) {
+            regenerandoDescricao = ativo;
+            const botao = document.getElementById('btn-gerar-descricao-novamente');
+            botao.disabled = ativo;
+            botao.textContent = ativo ? 'Gerando descrição...' : BOTAO_REGENERAR_TEXTO;
+            // Sem edição concorrente: o texto exibido é o que será trocado.
+            document.getElementById('titulo_site').readOnly = ativo;
+            document.getElementById('descricao_gerada').readOnly = ativo;
+        }
+
+        // Aplica uma resposta do backend durante a regeneração. Devolve true
+        // enquanto a geração estiver em andamento.
+        function aplicarRegeneracao(dados) {
+            const decisao = AsapRascunho.decidirRegeneracao(dados);
+            if (decisao.exibir !== 'erro') renderizarRevisaoDescricao(dados);
+
+            if (decisao.exibir === 'erro') {
+                renderizarStatusDescricao('erro', decisao.erro, regenerarDescricao);
+            } else {
+                renderizarStatusDescricao(decisao.exibir, null);
+            }
+
+            if (decisao.titulo !== null) document.getElementById('titulo_site').value = decisao.titulo;
+            if (decisao.descricao !== null) document.getElementById('descricao_gerada').value = decisao.descricao;
+            if (decisao.titulo !== null || decisao.descricao !== null) {
+                // O texto na tela é o que está salvo no backend.
+                camposTextoEditados.titulo_site = false;
+                camposTextoEditados.descricao_gerada = false;
+            }
+
+            if (!decisao.continuarPolling) definirRegenerando(false);
+            atualizarDestaqueVazios();
+
+            return decisao.continuarPolling;
+        }
+
+        const pollingRegeneracao = AsapRascunho.criarPolling({
+            intervaloMs: 3000,
+            tempoLimiteMs: 15000,
+            consultar: async () => {
+                if (!imovelStagingId) return null;
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/status-descricao`, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                    signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(15000) : undefined,
+                });
+                if (!resposta.ok) return null;
+                return await resposta.json();
+            },
+            aoReceber: (dados) => aplicarRegeneracao(dados),
+        });
+
+        async function regenerarDescricao() {
+            if (!imovelStagingId || regenerandoDescricao) return;
+            const bannerFinal = document.getElementById('banner-erro-final');
+            definirRegenerando(true);
+            renderizarStatusDescricao('gerando', null);
+            pollingDescricao.parar();
+
+            // Fatos atualizados: o que está na tela é salvo antes de gerar
+            // (inclusive uma edição manual da descrição, que vira a base a
+            // ser substituída).
+            if (!(await salvarAntesDeTrocarEtapa(bannerFinal))) {
+                definirRegenerando(false);
+                renderizarStatusDescricao('erro', 'As alterações não foram salvas; a descrição não foi gerada.', regenerarDescricao);
+                return;
+            }
+
+            try {
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/gerar-titulo-descricao?regenerar=1`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok) {
+                    definirRegenerando(false);
+                    renderizarStatusDescricao('erro', dados.message || `Não foi possível iniciar a geração (HTTP ${resposta.status}).`, regenerarDescricao);
+                    return;
+                }
+                if (aplicarRegeneracao(dados)) pollingRegeneracao.iniciar();
+            } catch (erro) {
+                console.error('Falha ao gerar a descrição novamente:', erro);
+                definirRegenerando(false);
+                renderizarStatusDescricao('erro', 'Não foi possível conectar ao servidor.', regenerarDescricao);
+            }
+        }
+
+        document.getElementById('btn-gerar-descricao-novamente').addEventListener('click', regenerarDescricao);
 
         document.getElementById('btn-analisar-fotos').addEventListener('click', async () => {
             const btn = document.getElementById('btn-analisar-fotos');
@@ -2223,7 +3173,7 @@
                         headers: { 'Accept': 'application/json' },
                     });
                     if (respostaTexto.ok) {
-                        aplicarStatusDescricao(await respostaTexto.json());
+                        processarStatusDescricao(await respostaTexto.json());
                     }
                 } catch (erroTexto) {
                     console.error('Falha ao gerar título/descrição automaticamente:', erroTexto);
@@ -2239,9 +3189,13 @@
         });
 
         // ---- 5. Revisão final -> 6. Concluir cadastro ----
-        document.getElementById('btn-revisao-final-voltar').addEventListener('click', () => {
-            pararPollingDescricao();
-            mostrarTela('screen-fotos');
+        // O polling da descrição NÃO para ao voltar: se o job concluir
+        // enquanto o corretor está em outra etapa, o texto já está no campo
+        // quando ele retornar à revisão final.
+        document.getElementById('btn-revisao-final-voltar').addEventListener('click', async () => {
+            if (await salvarAntesDeTrocarEtapa(document.getElementById('banner-erro-final'))) {
+                mostrarTela('screen-fotos');
+            }
         });
 
         document.getElementById('btn-concluir').addEventListener('click', async () => {
@@ -2249,6 +3203,21 @@
             const bannerFinal = document.getElementById('banner-erro-final');
             limparErros();
             bannerFinal.classList.remove('active');
+
+            // Descrição vazia nunca conclui (o backend também recusa) —
+            // nem a conclusão substitui a geração da descrição.
+            if (regenerandoDescricao) {
+                bannerFinal.textContent = 'Aguarde a geração da descrição terminar antes de concluir.';
+                bannerFinal.classList.add('active');
+                return;
+            }
+            if (!AsapRascunho.podeConcluir(document.getElementById('descricao_gerada').value)) {
+                document.getElementById('erro-descricao_gerada').textContent = 'A descrição é obrigatória para concluir o cadastro.';
+                bannerFinal.textContent = 'A descrição está vazia. Gere ou escreva a descrição antes de concluir.';
+                bannerFinal.classList.add('active');
+                return;
+            }
+
             btn.disabled = true;
             btn.textContent = 'Concluindo...';
 
@@ -2275,6 +3244,10 @@
 
                 if (resposta.status === 200 || resposta.status === 201) {
                     pararPollingDescricao();
+                    pollingRegeneracao.parar();
+                    // Concluído: F5 nesta tela (URL ?staging=N) ainda mostra
+                    // o pacote, mas abrir /asap de novo começa um cadastro novo.
+                    AsapRascunho.esquecerRascunhoAtivo(armazenamentoLocal, imovelStagingId);
                     mostrarTela('screen-sucesso');
                     carregarPacoteProntos();
                     return;
@@ -2354,20 +3327,36 @@
         });
 
         // ---- Novo cadastro ----
-        document.getElementById('btn-novo-cadastro').addEventListener('click', () => {
+        // Limpa a TELA e o vínculo local com o rascunho — nunca apaga nada
+        // no backend (o rascunho continua salvo e reabrível por ?staging=N).
+        function reiniciarTela() {
+            pararPollingDescricao();
+            cancelarAutosave();
+            houveAlteracaoNaoSalva = false;
+            camposTextoEditados.titulo_site = false;
+            camposTextoEditados.descricao_gerada = false;
+            esquecerRascunhoAtivo({ limparUrl: true });
+            renderizarStatusDescricao('nada', null);
+            renderizarEntornoStatus(null);
+            document.getElementById('lista-alertas-fotos').innerHTML = '';
+            document.getElementById('banner-restauracao').classList.remove('active');
+            mostrarStatusSalvamento({ tipo: 'info', texto: '' });
             textoLivre.value = '';
             document.getElementById('endereco-completo').value = '';
             document.getElementById('erro-endereco-completo').textContent = '';
             document.querySelectorAll('#screen-revisao input, #screen-revisao textarea, #screen-revisao-final textarea').forEach(el => el.value = '');
             document.querySelectorAll('#screen-revisao select').forEach(el => el.value = '');
-            document.querySelectorAll('.toggle-grupo').forEach(grupo => {
-                grupo.dataset.value = '';
-                grupo.querySelectorAll('.toggle-opcao').forEach(o => o.classList.toggle('selecionada', o.dataset.valor === ''));
-            });
+            document.querySelectorAll('.toggle-grupo').forEach(grupo => AsapRascunho.aplicarEscolhaUnica(grupo, ''));
+            condicaoMobiliaHumana = '';
+            document.getElementById('aviso-condicao_mobilia').textContent = '';
             document.querySelectorAll('#chips-diferenciais .chip').forEach(c => c.classList.remove('selecionado'));
+            renderizarAnaliseFotograficaInterna([]);
             aplicarIptuIsento(false);
             document.getElementById('sem_numero').checked = false;
             document.getElementById('aviso-extracao-falhou').classList.remove('active');
+            document.getElementById('aviso-ficha-importada').classList.remove('active');
+            document.getElementById('erro-importar-ficha').textContent = '';
+            mostrarDadosFicha(null);
             document.getElementById('banner-erro-revisao').classList.remove('active');
             document.getElementById('banner-erro-analise').classList.remove('active');
             document.getElementById('banner-erro-final').classList.remove('active');
@@ -2389,11 +3378,158 @@
             fotoCapaSugeridaId = null;
             fotoCapaSugeridaMotivo = null;
             atualizarContadorFotos();
+            atualizarDestaqueVazios();
             mostrarTela('screen-captura');
+        }
+
+        document.getElementById('btn-novo-cadastro').addEventListener('click', reiniciarTela);
+
+        document.getElementById('btn-descartar-rascunho').addEventListener('click', async () => {
+            const id = imovelStagingId;
+            if (!id) {
+                reiniciarTela();
+                return;
+            }
+            const link = AsapRascunho.urlComStaging(window.location.href, id);
+            if (!window.confirm(`Iniciar um novo cadastro? O rascunho #${id} continua salvo e pode ser reaberto por ${link}`)) {
+                return;
+            }
+            if (houveAlteracaoNaoSalva) {
+                await salvarRascunho().catch(() => {});
+            }
+            reiniciarTela();
         });
+
+        // ---- Restauração do rascunho após F5 / link ?staging=N ----
+        // SOMENTE LEITURA: um único GET /api/imoveis-staging/{id}. Nunca
+        // chama analisar-fotos, gerar-titulo-descricao nem cria staging —
+        // se a descrição ainda estiver sendo gerada por um job existente,
+        // apenas retoma o polling do status.
+        // [inicio-restauracao]
+        function montarEnderecoCompleto(dados) {
+            const partes = [
+                [dados.logradouro, dados.sem_numero ? 's/n' : dados.numero].filter(Boolean).join(', '),
+                dados.complemento,
+                dados.bairro,
+                [dados.cidade, dados.estado].filter(Boolean).join(' - '),
+                dados.cep ? 'CEP ' + dados.cep : null,
+            ];
+            return partes.filter(p => p && String(p).trim() !== '').join(', ');
+        }
+
+        function aplicarStagingCompleto(dados, etapaLembrada) {
+            restaurandoRascunho = true;
+            try {
+                imovelStagingId = dados.id;
+                registrarRascunhoAtivo(imovelStagingId);
+
+                preencherRevisaoComDados(dados);
+                document.getElementById('endereco-completo').value = dados.endereco_informado || montarEnderecoCompleto(dados);
+
+                // Fotos (ordem do backend) na etapa de upload.
+                const fotos = Array.isArray(dados.fotos) ? dados.fotos : [];
+                document.getElementById('grade-fotos-upload').innerHTML = '';
+                fotos.forEach(adicionarThumbnail);
+                totalFotos = typeof dados.total_fotos === 'number' ? dados.total_fotos : fotos.length;
+                atualizarContadorFotos();
+
+                fotoCapaId = dados.foto_capa_id ?? null;
+                fotoCapaSugeridaId = dados.foto_capa_sugerida_id ?? null;
+                fotoCapaSugeridaMotivo = dados.foto_capa_motivo ?? null;
+
+                if (dados.fotos_analisadas_em) {
+                    // Mesma rotina usada logo após a análise: grade final,
+                    // capa, alertas e diferenciais (união fala + fotos).
+                    aplicarResultadoAnalise(dados);
+                } else {
+                    definirDiferenciais(dados.diferenciais);
+                    document.getElementById('grade-fotos').innerHTML = '';
+                    document.getElementById('lista-alertas-fotos').innerHTML = '';
+                    renderizarAnaliseFotograficaInterna([]);
+                    renderizarEntornoStatus(dados.entorno_status);
+                }
+
+                // Título/descrição: o backend é a fonte de verdade na
+                // restauração (a tela acabou de ser recarregada, vazia).
+                document.getElementById('titulo_site').value = dados.titulo_site ?? '';
+                document.getElementById('descricao_gerada').value = dados.descricao_gerada ?? '';
+                camposTextoEditados.titulo_site = false;
+                camposTextoEditados.descricao_gerada = false;
+                houveAlteracaoNaoSalva = false;
+
+                const plano = AsapRascunho.planoRestauracao(dados, etapaLembrada);
+                const regeneracaoEmAndamento = String(dados.descricao_gerada ?? '').trim() !== ''
+                    && AsapRascunho.STATUS_EM_ANDAMENTO.includes(dados.descricao_geracao_status);
+                if (regeneracaoEmAndamento) {
+                    // F5 durante "Gerar descrição novamente": o texto anterior
+                    // continua na tela e o acompanhamento é retomado.
+                    pollingDescricao.parar();
+                    definirRegenerando(true);
+                    aplicarRegeneracao(dados);
+                    pollingRegeneracao.iniciar(true);
+                } else {
+                    aplicarStatusDescricao(dados);
+                    if (plano.retomarPolling) {
+                        pollingDescricao.iniciar(true);
+                    } else {
+                        pollingDescricao.parar();
+                    }
+                }
+
+                atualizarDestaqueVazios();
+                mostrarTela(plano.etapa);
+
+                if (plano.etapa === 'screen-sucesso') {
+                    AsapRascunho.esquecerRascunhoAtivo(armazenamentoLocal, imovelStagingId);
+                    carregarPacoteProntos();
+                }
+            } finally {
+                restaurandoRascunho = false;
+            }
+        }
+
+        async function restaurarRascunho() {
+            const { id, origem } = AsapRascunho.resolverIdRascunho(window.location.search, armazenamentoLocal);
+            if (!id) return;
+
+            const banner = document.getElementById('banner-restauracao');
+            document.getElementById('rascunho-ativo-id').textContent = id;
+            mostrarStatusSalvamento({ tipo: 'info', texto: 'carregando...' });
+            document.getElementById('rascunho-ativo').hidden = false;
+
+            try {
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${id}`, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                });
+
+                if (resposta.status === 404) {
+                    AsapRascunho.esquecerRascunhoAtivo(armazenamentoLocal, id);
+                    esquecerRascunhoAtivo({ limparUrl: true });
+                    banner.textContent = `O cadastro #${id} não foi encontrado. Comece um novo cadastro.`;
+                    banner.classList.add('active');
+                    return;
+                }
+
+                if (!resposta.ok) throw new Error('restauracao_falhou');
+
+                const dados = await resposta.json();
+                aplicarStagingCompleto(dados, AsapRascunho.lerEtapa(armazenamentoLocal, id));
+                mostrarStatusSalvamento({ tipo: 'info', texto: origem === 'url' ? 'reaberto pelo link' : 'restaurado' });
+            } catch (e) {
+                console.error('Falha ao restaurar o rascunho salvo:', e);
+                // Mantém o vínculo (URL/localStorage) para um novo F5 tentar
+                // de novo; sem imovelStagingId, nada é salvo por cima.
+                mostrarStatusSalvamento({ tipo: 'info', texto: '' });
+                banner.textContent = `Não foi possível carregar o cadastro #${id} salvo. Verifique a conexão e recarregue a página (F5) — nada foi perdido.`;
+                banner.classList.add('active');
+            }
+        }
+        // [fim-restauracao]
 
         // Estado inicial: sem fotos ainda, então "Analisar fotos" começa desabilitado.
         atualizarContadorFotos();
+        restaurarRascunho();
     </script>
 </body>
 </html>

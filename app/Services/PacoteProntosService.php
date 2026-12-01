@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\PacoteProntosException;
 use App\Models\ImovelStaging;
-use Illuminate\Support\Facades\Storage;
+use App\Support\ArmazenamentoFotos;
 use ZipArchive;
 
 /**
@@ -33,9 +33,17 @@ class PacoteProntosService
         'garagem' => 'Garagem',
         'quintal' => 'Quintal',
         'dependencia_empregados' => 'Dependência de empregados',
-        'servicos' => 'Área de serviço',
+        // Checkbox "Serviços" do Prontos (mesmo rótulo da tela) — nunca
+        // "Área de serviço", que é outro atributo.
+        'servicos' => 'Serviços',
         'cozinha_americana' => 'Cozinha americana',
         'piscina' => 'Piscina',
+    ];
+
+    public const ROTULOS_CONDICAO_MOBILIA = [
+        'mobiliado' => 'Mobiliado',
+        'semimobiliado' => 'Semimobiliado',
+        'sem_mobilia' => 'Sem mobília',
     ];
 
     /**
@@ -150,18 +158,18 @@ class PacoteProntosService
     }
 
     /**
-     * Resolve um caminho relativo do disco "public" para um caminho
+     * Resolve um caminho relativo do disco da foto (privado ou público legado) para um caminho
      * absoluto real, recusando qualquer resultado que escape da raiz do
      * disco (proteção contra path traversal) ou que não exista.
      */
     private function caminhoAbsolutoSeguro(string $caminhoRelativo): string
     {
-        if (! Storage::disk('public')->exists($caminhoRelativo)) {
+        if (! ArmazenamentoFotos::existe($caminhoRelativo)) {
             throw new PacoteProntosException("Arquivo de foto não encontrado: \"{$caminhoRelativo}\".");
         }
 
-        $raiz = realpath(Storage::disk('public')->path(''));
-        $absoluto = realpath(Storage::disk('public')->path($caminhoRelativo));
+        $raiz = realpath((string) ArmazenamentoFotos::raizDe($caminhoRelativo));
+        $absoluto = realpath((string) ArmazenamentoFotos::caminhoAbsoluto($caminhoRelativo));
 
         if ($raiz === false || $absoluto === false || ! str_starts_with($absoluto, $raiz)) {
             throw new PacoteProntosException('Caminho de arquivo inválido.');
@@ -229,6 +237,12 @@ class PacoteProntosService
             'INFORMAÇÕES ADICIONAIS',
             'Condomínio (R$): '.$this->moeda($imovelStaging->condominio),
             'IPTU (R$): '.($imovelStaging->iptu_isento ? 'Isento' : $this->moeda($imovelStaging->iptu)),
+            // Toggle "Imóvel está Mobiliado?" do Prontos: derivado SÓ da
+            // condição canônica. Semimobiliado e sem mobília → "Não";
+            // condição não revisada → "—" (nunca anunciada como mobiliada,
+            // mesmo com o booleano legado marcado).
+            'Mobiliado: '.$this->booleano($imovelStaging->mobiliadoParaIntegracao()),
+            'Condição da mobília: '.(self::ROTULOS_CONDICAO_MOBILIA[$imovelStaging->condicao_mobilia] ?? 'Não informada (revisar)'),
             'Chaves: '.$this->texto($imovelStaging->chaves),
             'Ano de construção: '.$this->texto($imovelStaging->ano_construcao),
         ];
@@ -242,8 +256,11 @@ class PacoteProntosService
             ->map(fn ($slug) => self::ROTULOS_DIFERENCIAIS[$slug] ?? $slug)
             ->implode(', ');
 
-        $observacoesVisuais = implode(' ', $imovelStaging->observacoes_visuais ?? []);
-
+        // Nunca exporta "Observações úteis": as observações brutas da
+        // análise fotográfica (e as notas internas do corretor) são
+        // material INTERNO — IDs de foto, cores, móveis, inferências —
+        // e não podem ir para o texto copiado, para o ZIP nem para o
+        // Prontos.
         $linhas = [
             'CONTEÚDO DO ANÚNCIO',
             'Título: '.$this->texto($imovelStaging->titulo_site),
@@ -252,7 +269,6 @@ class PacoteProntosService
             $this->texto($imovelStaging->descricao_gerada),
             '',
             'Diferenciais: '.($diferenciais !== '' ? $diferenciais : '—'),
-            'Observações úteis: '.($observacoesVisuais !== '' ? $observacoesVisuais : $this->texto($imovelStaging->observacoes_corretor)),
         ];
 
         return implode("\n", $linhas);

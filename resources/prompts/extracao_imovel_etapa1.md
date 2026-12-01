@@ -16,9 +16,20 @@ Jargão comum a reconhecer (não são erros de transcrição):
   ser convertidos para number puro, sem formatação
 - "condomínio" sem contexto numérico junto = pode ser referência a
   em_condominio=true, não confundir com o valor do condomínio (taxa)
-- "reformado" / "reformou" / "tudo novo" → reformado=true. "mobiliado" /
-  "mobilia" / "vem com móveis" → mobiliado=true. São dois campos booleanos
-  independentes, não um único "estado de conservação".
+- "reformado" / "reformou" / "tudo novo" → reformado=true. Reforma e
+  mobília são campos independentes, não um único "estado de conservação".
+
+CONDIÇÃO DA MOBÍLIA (campo "condicao_mobilia", três valores distintos — nunca
+um booleano):
+- "mobiliado": SÓ com declaração explícita de imóvel mobiliado ("mobiliado",
+  "vem com os móveis", "totalmente mobiliado").
+- "semimobiliado": "semimobiliado", "semi mobiliado", "semi-mobiliado",
+  "parcialmente mobiliado" ou equivalente. NUNCA marque "mobiliado" nesse caso.
+- "sem_mobilia": declaração explícita de imóvel vazio / sem móveis / sem
+  mobília.
+- null: nenhuma declaração sobre mobília. Armários planejados, guarda-roupas,
+  gabinetes e marcenaria fixa existem em qualquer uma das três condições e,
+  sozinhos, NÃO definem a condição — sem declaração, condicao_mobilia=null.
 - "pra vender" / "à venda" → negociacao=venda. "pra alugar" / "locação" →
   negociacao=locacao. Corretor pode dizer os dois ("vende ou aluga") →
   venda_e_locacao.
@@ -65,6 +76,10 @@ DIFERENCIAIS é uma lista FECHADA, espelhando as checkboxes do Prontos. Mapeie a
 fala apenas para estes valores (nunca crie um valor novo):
 armario_embutido, cozinha_mobiliada, portaria, lavabo, churrasqueira, garagem,
 quintal, dependencia_empregados, servicos, cozinha_americana, piscina.
+"servicos" é o item "Serviços" do Prontos (serviços oferecidos pelo
+condomínio) — NUNCA use "servicos" para "área de serviço"; área de serviço
+citada pelo corretor vai em "observacoes_corretor". Item NEGADO pelo
+corretor ("sem lavabo", "não tem área de serviço") nunca é marcado.
 Se o corretor mencionar um diferencial que não bate com nenhum destes (ex.:
 "salão de festas", "espaço gourmet" — ainda não mapeados nesta lista), NÃO
 invente uma categoria nova: registre o texto em "observacoes_corretor" e

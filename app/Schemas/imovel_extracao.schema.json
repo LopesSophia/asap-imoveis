@@ -87,9 +87,10 @@
       "enum": ["coberta", "descoberta", "mista", null],
       "description": "Só preenchido se o corretor mencionar explicitamente. Se null, a descrição menciona apenas a quantidade de vagas sem especificar cobertura, nunca inventa."
     },
-    "mobiliado": {
-      "type": ["boolean", "null"],
-      "description": "Espelha o toggle 'Imóvel está Mobiliado?' do Prontos."
+    "condicao_mobilia": {
+      "type": ["string", "null"],
+      "enum": ["mobiliado", "semimobiliado", "sem_mobilia", null],
+      "description": "Condição da mobília, só com declaração EXPLÍCITA do corretor. 'mobiliado' = imóvel declarado mobiliado / vem com os móveis. 'semimobiliado' = 'semimobiliado', 'semi mobiliado', 'parcialmente mobiliado' ou equivalente (NUNCA vira 'mobiliado'). 'sem_mobilia' = declarado vazio / sem móveis. Armários planejados, guarda-roupas, gabinetes e marcenaria fixa NÃO definem a condição: sem declaração sobre mobília, null."
     },
     "chaves": {
       "type": ["string", "null"],

@@ -50,7 +50,7 @@ class ValidadorQualidadeAnuncioTest extends TestCase
             'valor' => 500000,
             'bairro' => 'Centro',
             'titulo_site' => 'Apartamento 78 m², 2 quartos, venda Centro',
-            'descricao_gerada' => str_repeat('Texto de descrição de teste com conteúdo suficiente. ', 60), // > 3000 chars
+            'descricao_gerada' => str_repeat('Texto de descrição de teste com conteúdo suficiente. ', 40), // dentro da faixa de 1.800 a 2.500
         ];
     }
 
@@ -157,14 +157,24 @@ class ValidadorQualidadeAnuncioTest extends TestCase
         $this->assertFalse(collect($dados['alertas'])->contains('campo', 'descricao_gerada'));
     }
 
-    public function test_descricao_entre_minimo_e_meta_gera_apenas_alerta(): void
+    /**
+     * A antiga meta de 3.000 caracteres foi revogada: texto acima do
+     * mínimo técnico nunca é bloqueado nem alertado só pelo tamanho. O que
+     * pode gerar alerta é violação editorial (aqui: abertura fora de
+     * 220–400, sem O IMÓVEL), nunca "abaixo de 3.000".
+     */
+    public function test_descricao_acima_do_minimo_tecnico_nao_tem_mais_meta_de_3000_caracteres(): void
     {
-        $imovel = $this->criarRascunho(['descricao_gerada' => str_repeat('a', 500)]);
+        $imovel = $this->criarRascunho(['descricao_gerada' => str_repeat('a ', 1000)]); // dentro da faixa obrigatória
 
         $dados = $this->postJson("/api/imoveis-staging/{$imovel->id}/validar")->json();
 
         $this->assertFalse(collect($dados['bloqueios'])->contains('campo', 'descricao_gerada'));
         $this->assertTrue(collect($dados['alertas'])->contains('campo', 'descricao_gerada'));
+        $mensagens = collect([...$dados['alertas'], ...$dados['bloqueios'], ...$dados['sugestoes']])->pluck('mensagem')->implode(' ');
+        $this->assertStringNotContainsString('3000', $mensagens);
+        $this->assertStringNotContainsString('3.000', $mensagens);
+        $this->assertStringNotContainsString('meta de qualidade', $mensagens);
     }
 
     public function test_menos_de_25_fotos_bloqueia_com_a_mesma_contagem_de_finalizar(): void

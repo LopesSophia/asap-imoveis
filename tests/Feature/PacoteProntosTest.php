@@ -190,7 +190,7 @@ class PacoteProntosTest extends TestCase
     {
         $imovelStaging = $this->criarRascunhoComFotos(1);
         $foto = $imovelStaging->fotos()->first();
-        Storage::disk('public')->delete($foto->caminho);
+        Storage::disk('local')->delete($foto->caminho);
 
         $this->expectExceptionMessage('Arquivo de foto não encontrado');
         app(PacoteProntosService::class)->gerarZip($imovelStaging->fresh());

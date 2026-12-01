@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -18,6 +19,9 @@ use Tests\TestCase;
  */
 class ImovelStagingFinalizarTest extends TestCase
 {
+    /** Descrição neutra dentro da faixa obrigatória (1.800–2.500), que impede concluir. */
+    private const DESCRICAO_VALIDA = 'Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços.';
+
     use RefreshDatabase;
 
     private function criarRascunhoComFotos(int $quantidadeFotos, array $atributos = []): ImovelStaging
@@ -104,7 +108,7 @@ class ImovelStagingFinalizarTest extends TestCase
         $imovelStaging->update(array_merge($this->enderecoCompletoParaFinalizar(), [
             'fotos_analisadas_em' => now(),
             'titulo_site' => 'Apartamento 2 quartos na Vila Mariana',
-            'descricao_gerada' => 'Descrição gerada de teste.',
+            'descricao_gerada' => self::DESCRICAO_VALIDA,
         ]));
 
         $response = $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/finalizar");
@@ -114,6 +118,41 @@ class ImovelStagingFinalizarTest extends TestCase
         // finalizar() nunca chama a IA — isso é só responsabilidade de analisar-fotos().
         Http::assertNothingSent();
         $this->assertSame('pendente', $imovelStaging->fresh()->status_propagacao);
+    }
+
+    /**
+     * Concluir: só erro crítico do texto impede (vazia, faixa, números do
+     * cadastro, tipo, negociação, bairro, comodidade inventada). Entorno,
+     * distância, via, estilo: concluem normalmente.
+     *
+     * @return array<string, array{0: string, 1: int}>
+     */
+    public static function descricoesNaConclusao(): array
+    {
+        $base = self::DESCRICAO_VALIDA;
+
+        return [
+            'vagas diferentes do cadastro' => [str_replace('Imóvel bem localizado, com ambientes', 'Imóvel com 3 vagas, com ambientes', $base), 422],
+            'fora da faixa' => ['Imóvel bem localizado, com ambientes agradáveis.', 422],
+            'comodidade inventada' => [str_replace('Imóvel bem localizado, com ambientes', 'Imóvel com sauna, com ambientes', $base), 422],
+            'distância e via fora da pesquisa' => [str_replace('Imóvel bem localizado, com ambientes', 'Imóvel a 2,5 km da Avenida Paulista, com ambientes', $base), 200],
+        ];
+    }
+
+    #[DataProvider('descricoesNaConclusao')]
+    public function test_conclusao_bloqueia_somente_erro_critico_da_descricao(string $descricao, int $status): void
+    {
+        Http::fake();
+        $imovelStaging = $this->criarRascunhoComFotos(25);
+        $imovelStaging->update(array_merge($this->enderecoCompletoParaFinalizar(), [
+            'fotos_analisadas_em' => now(),
+            'titulo_site' => 'Apartamento na Vila Mariana',
+            'vagas' => 1,
+            'descricao_gerada' => $descricao,
+        ]));
+
+        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/finalizar")->assertStatus($status);
+        Http::assertNothingSent();
     }
 
     // ---- Endereço completo é obrigatório para concluir ----
@@ -129,7 +168,7 @@ class ImovelStagingFinalizarTest extends TestCase
         $imovelStaging->update([
             'fotos_analisadas_em' => now(),
             'titulo_site' => 'Título',
-            'descricao_gerada' => 'Descrição',
+            'descricao_gerada' => self::DESCRICAO_VALIDA,
             // Endereço deliberadamente incompleto: falta CEP e estado.
             'logradouro' => 'Rua Vergueiro',
             'numero' => '1000',
@@ -160,7 +199,7 @@ class ImovelStagingFinalizarTest extends TestCase
         $imovelStaging->update([
             'fotos_analisadas_em' => now(),
             'titulo_site' => 'Título',
-            'descricao_gerada' => 'Descrição',
+            'descricao_gerada' => self::DESCRICAO_VALIDA,
             'logradouro' => 'Rua Vergueiro',
             'numero' => '1000',
             'complemento' => 'apartamento 52',
@@ -230,7 +269,7 @@ class ImovelStagingFinalizarTest extends TestCase
         $imovelStaging->update([
             'fotos_analisadas_em' => now(),
             'titulo_site' => 'Apartamento 2 quartos na Vila Mariana',
-            'descricao_gerada' => 'Descrição gerada de teste.',
+            'descricao_gerada' => self::DESCRICAO_VALIDA,
         ]);
 
         $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/finalizar")
@@ -248,7 +287,7 @@ class ImovelStagingFinalizarTest extends TestCase
             'sem_numero' => true,
             'fotos_analisadas_em' => now(),
             'titulo_site' => 'Título',
-            'descricao_gerada' => 'Descrição',
+            'descricao_gerada' => self::DESCRICAO_VALIDA,
         ]));
 
         $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/finalizar")

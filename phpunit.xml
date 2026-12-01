@@ -32,5 +32,10 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Pesquisa de relevância do condomínio: desligada por padrão nos
+             testes (sem chamadas extras); os testes de relevância religam
+             cada provedor explicitamente. -->
+        <env name="CONDOMINIO_RELEVANCIA_GOOGLE_PLACES" value="false"/>
+        <env name="CONDOMINIO_RELEVANCIA_WEB_SEARCH" value="false"/>
     </php>
 </phpunit>

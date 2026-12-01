@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Exceptions\EnderecoNaoEncontradoException;
 use App\Exceptions\EnriquecimentoLocalizacaoException;
+use App\Support\ChaveGoogleMaps;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class GeocodingService
 {
@@ -25,15 +27,23 @@ class GeocodingService
             throw new EnriquecimentoLocalizacaoException('GOOGLE_MAPS_API_KEY não está configurada no .env.');
         }
 
-        $resposta = Http::get(self::ENDPOINT, [
-            'address' => $this->montarEnderecoParaConsulta($endereco),
-            'key' => $apiKey,
-        ]);
+        // A chave vai na query string: uma falha de conexão repete a URL
+        // na mensagem da exceção — nunca a propagamos nem registramos crua.
+        try {
+            $resposta = Http::get(self::ENDPOINT, [
+                'address' => $this->montarEnderecoParaConsulta($endereco),
+                'key' => $apiKey,
+            ]);
+        } catch (Throwable $e) {
+            Log::error('GeocodingService: falha de conexão com a Geocoding API.', ChaveGoogleMaps::contexto($e));
+
+            throw new EnriquecimentoLocalizacaoException('Falha de conexão com a Geocoding API. Tente novamente.');
+        }
 
         if ($resposta->failed()) {
             Log::error('GeocodingService: falha de infraestrutura ao chamar a Geocoding API.', [
                 'status' => $resposta->status(),
-                'body' => $resposta->body(),
+                'body' => ChaveGoogleMaps::ocultar($resposta->body()),
             ]);
 
             throw new EnriquecimentoLocalizacaoException(
@@ -50,7 +60,7 @@ class GeocodingService
         if ($status !== 'OK') {
             Log::error('GeocodingService: status inesperado da Geocoding API.', [
                 'status' => $status,
-                'body' => $resposta->json(),
+                'body' => ChaveGoogleMaps::ocultar($resposta->json()),
             ]);
 
             throw new EnriquecimentoLocalizacaoException("Geocoding API retornou status \"{$status}\".");

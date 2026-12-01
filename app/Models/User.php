@@ -7,13 +7,18 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'perfil', 'ativo'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    public const PERFIL_CORRETOR = 'corretor';
+
+    public const PERFIL_ADMINISTRADOR = 'administrador';
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -27,6 +32,17 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'ativo' => 'boolean',
         ];
+    }
+
+    public function ehAdministrador(): bool
+    {
+        return $this->perfil === self::PERFIL_ADMINISTRADOR;
+    }
+
+    public function dispositivos(): HasMany
+    {
+        return $this->hasMany(DispositivoCorretor::class);
     }
 }

@@ -28,7 +28,7 @@ class ImovelStagingTest extends TestCase
             'diferenciais' => ['portaria', 'garagem'],
         ];
 
-        $response = $this->postJson('/api/imoveis-staging', $payload);
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', $payload);
 
         $response->assertStatus(201)
             ->assertJsonFragment([
@@ -85,7 +85,7 @@ class ImovelStagingTest extends TestCase
             'nome_edificio' => 'Edifício Villa Real',
         ];
 
-        $response = $this->postJson('/api/imoveis-staging', $payload);
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', $payload);
 
         $response->assertStatus(201)->assertJsonFragment([
             'estado_conservacao' => 'reformado',
@@ -104,7 +104,7 @@ class ImovelStagingTest extends TestCase
     {
         $corretor = User::factory()->create();
 
-        $response = $this->postJson('/api/imoveis-staging', [
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', [
             'corretor_id' => $corretor->id,
             'tipo_imovel' => 'apartamento',
             'estado_conservacao' => 'impecavel',
@@ -117,7 +117,7 @@ class ImovelStagingTest extends TestCase
     {
         $corretor = User::factory()->create();
 
-        $response = $this->postJson('/api/imoveis-staging', [
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', [
             'corretor_id' => $corretor->id,
             'tipo_imovel' => 'apartamento',
             'iptu_isento' => true,
@@ -152,7 +152,7 @@ class ImovelStagingTest extends TestCase
     {
         $corretor = User::factory()->create();
 
-        $response = $this->postJson('/api/imoveis-staging', [
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', [
             'corretor_id' => $corretor->id,
             'tipo_imovel' => 'apartamento',
             'iptu_isento' => true,
@@ -168,7 +168,7 @@ class ImovelStagingTest extends TestCase
     {
         $corretor = User::factory()->create();
 
-        $response = $this->postJson('/api/imoveis-staging', [
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', [
             'corretor_id' => $corretor->id,
             'tipo_imovel' => 'apartamento',
             'iptu_isento' => false,
@@ -216,7 +216,7 @@ class ImovelStagingTest extends TestCase
             'bairro' => 'Moema',
         ];
 
-        $response = $this->postJson('/api/imoveis-staging', $payload);
+        $response = $this->actingAs($corretor)->postJson('/api/imoveis-staging', $payload);
 
         $response->assertStatus(422)
             ->assertJsonValidationErrors(['tipo_imovel']);

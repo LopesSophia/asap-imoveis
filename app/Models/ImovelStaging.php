@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ConsolidacaoFatosImovelService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
     'cep',
     'estado',
     'complemento',
+    'endereco_informado',
     'metragem',
     'area_total',
     'quartos',
@@ -40,7 +42,14 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
     'estado_conservacao',
     'vagas_cobertura',
     'mobiliado',
+    'condicao_mobilia',
     'nome_edificio',
+    'condominio_relevancia_status',
+    'condominio_relevancia_justificativa',
+    'condominio_relevancia_metricas',
+    'condominio_relevancia_fontes',
+    'condominio_relevancia_verificado_em',
+    'condominio_relevancia_chave',
     'data_confirmacao_proprietario',
     'condominio_situacao',
     'iptu_situacao',
@@ -97,11 +106,163 @@ class ImovelStaging extends Model
      */
     public const DESCRICAO_EM_ANDAMENTO = [self::DESCRICAO_PENDENTE, self::DESCRICAO_PROCESSANDO];
 
+    /**
+     * Uma execução do job leva no máximo ~8 min (3 tentativas de até 150s
+     * + espera). Passado este prazo em "pendente"/"processando", o worker
+     * morreu ou não está rodando: o status vira "erro" para a tela sair de
+     * "Gerando descrição..." e oferecer "Tentar novamente".
+     */
+    public const DESCRICAO_PRAZO_MAXIMO_MINUTOS = 12;
+
+    public const DESCRICAO_ERRO_PRAZO = 'A geração da descrição demorou mais que o esperado. Tente novamente.';
+
+    /**
+     * Condição de mobília CANÔNICA (coluna condicao_mobilia). null =
+     * desconhecida, aguardando revisão humana — nunca é presumida como
+     * "sem mobília". O booleano legado "mobiliado" (toggle do Prontos) é
+     * DERIVADO daqui sempre que a condição é gravada: só "mobiliado" vira
+     * true; semimobiliado e sem mobília viram false.
+     */
+    public const MOBILIA_MOBILIADO = 'mobiliado';
+
+    public const MOBILIA_SEMIMOBILIADO = 'semimobiliado';
+
+    public const MOBILIA_SEM_MOBILIA = 'sem_mobilia';
+
+    public const CONDICOES_MOBILIA = [self::MOBILIA_MOBILIADO, self::MOBILIA_SEMIMOBILIADO, self::MOBILIA_SEM_MOBILIA];
+
+    /**
+     * Relevância do Edifício/Condomínio (nome_edificio) — processo
+     * INTERNO, nunca publicado. Só "relevante" autoriza destacar o nome no
+     * primeiro parágrafo. "nao_verificado" = a pesquisa não pôde ser feita
+     * (sem provedor, falha ou identidade não confirmada): nunca é tratado
+     * como ausência de relevância.
+     */
+    public const RELEVANCIA_PENDENTE = 'pendente';
+
+    public const RELEVANCIA_RELEVANTE = 'relevante';
+
+    public const RELEVANCIA_NAO_RELEVANTE = 'nao_relevante';
+
+    public const RELEVANCIA_NAO_VERIFICADO = 'nao_verificado';
+
+    /** Campos que identificam o condomínio: mudou algum, a verificação anterior deixa de valer. */
+    public const CAMPOS_IDENTIDADE_CONDOMINIO = ['nome_edificio', 'logradouro', 'numero', 'bairro', 'cidade', 'estado'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (ImovelStaging $imovel) {
+            if ($imovel->isDirty('condicao_mobilia')) {
+                $imovel->mobiliado = self::mobiliadoLegadoPara($imovel->condicao_mobilia);
+            }
+
+            // Nome ou endereço alterado: a análise anterior não vale para
+            // o novo par nome+endereço (evita homônimos). Nunca é disparado
+            // por gravação da própria análise.
+            if ($imovel->exists && $imovel->isDirty(self::CAMPOS_IDENTIDADE_CONDOMINIO) && ! $imovel->isDirty('condominio_relevancia_chave')) {
+                $imovel->condominio_relevancia_chave = null;
+                $imovel->condominio_relevancia_status = trim((string) $imovel->nome_edificio) !== '' ? self::RELEVANCIA_PENDENTE : null;
+                $imovel->condominio_relevancia_justificativa = null;
+                $imovel->condominio_relevancia_metricas = null;
+                $imovel->condominio_relevancia_fontes = null;
+                $imovel->condominio_relevancia_verificado_em = null;
+            }
+        });
+    }
+
+    /**
+     * Chave da combinação nome + endereço pesquisada. Uma análise só é
+     * reaproveitada enquanto esta chave não mudar.
+     */
+    public function chaveRelevanciaCondominio(): ?string
+    {
+        $nome = trim((string) $this->nome_edificio);
+        if ($nome === '') {
+            return null;
+        }
+        $partes = array_map(
+            fn ($valor) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $valor))),
+            [$nome, $this->logradouro, $this->numero, $this->bairro, $this->cidade, $this->estado]
+        );
+
+        return hash('sha256', implode('|', $partes));
+    }
+
+    /**
+     * Status vigente: sem nome → null; com nome mas sem análise para o par
+     * nome+endereço atual → "pendente".
+     */
+    public function statusRelevanciaCondominio(): ?string
+    {
+        $chave = $this->chaveRelevanciaCondominio();
+        if ($chave === null) {
+            return null;
+        }
+        if ($this->condominio_relevancia_chave !== $chave || $this->condominio_relevancia_status === null) {
+            return self::RELEVANCIA_PENDENTE;
+        }
+
+        return $this->condominio_relevancia_status;
+    }
+
+    /**
+     * Valor do booleano legado para uma condição canônica: true SÓ para
+     * mobiliado; semimobiliado e sem mobília → false; desconhecida → null
+     * (nunca anunciada como mobiliada).
+     */
+    public static function mobiliadoLegadoPara(?string $condicao): ?bool
+    {
+        return match ($condicao) {
+            self::MOBILIA_MOBILIADO => true,
+            self::MOBILIA_SEMIMOBILIADO, self::MOBILIA_SEM_MOBILIA => false,
+            default => null,
+        };
+    }
+
+    /**
+     * "Mobiliado" para integrações (pacote Prontos): derivado SOMENTE da
+     * condição canônica. Registro antigo sem condição revisada nunca é
+     * anunciado como mobiliado, mesmo com o booleano legado = true.
+     */
+    public function mobiliadoParaIntegracao(): ?bool
+    {
+        return self::mobiliadoLegadoPara($this->condicao_mobilia);
+    }
+
+    /**
+     * Rede de segurança chamada nas leituras de status. Devolve true se
+     * expirou (e marcou erro) uma geração travada.
+     */
+    public function expirarGeracaoDescricaoTravada(): bool
+    {
+        // Vale também com descrição preenchida: na regeneração, o texto
+        // anterior continua salvo enquanto a nova é gerada, e um job
+        // travado não pode bloquear "Gerar descrição novamente".
+        if (! in_array($this->descricao_geracao_status, self::DESCRICAO_EM_ANDAMENTO, true)) {
+            return false;
+        }
+
+        $referencia = $this->descricao_geracao_status === self::DESCRICAO_PROCESSANDO
+            ? ($this->descricao_geracao_iniciada_em ?? $this->updated_at)
+            : $this->updated_at;
+
+        if ($referencia === null || $referencia->gt(now()->subMinutes(self::DESCRICAO_PRAZO_MAXIMO_MINUTOS))) {
+            return false;
+        }
+
+        $this->update([
+            'descricao_geracao_status' => self::DESCRICAO_ERRO,
+            'descricao_geracao_erro' => self::DESCRICAO_ERRO_PRAZO,
+        ]);
+
+        return true;
+    }
+
     // Calculados a cada serialização, nunca persistidos — a revisão final
     // exibe a união sem duplicidades entre o que veio da fala/digitação
     // (diferenciais) e o que a análise de fotos detectou (diferenciais_fotos),
     // sem que isso signifique mesclar os dados de origem de verdade.
-    protected $appends = ['diferenciais_uniao', 'diferenciais_outros_uniao', 'alertas_fotos_normalizados'];
+    protected $appends = ['diferenciais_uniao', 'diferenciais_outros_uniao', 'alertas_fotos_normalizados', 'entorno_status'];
 
     /**
      * Get the attributes that should be cast.
@@ -136,6 +297,9 @@ class ImovelStaging extends Model
             'localizacao' => 'array',
             'criado_em' => 'datetime',
             'fotos_analisadas_em' => 'datetime',
+            'condominio_relevancia_metricas' => 'array',
+            'condominio_relevancia_fontes' => 'array',
+            'condominio_relevancia_verificado_em' => 'datetime',
         ];
     }
 
@@ -153,6 +317,19 @@ class ImovelStaging extends Model
     public function getDiferenciaisUniaoAttribute(): array
     {
         return array_values(array_unique(array_merge($this->diferenciais ?? [], $this->diferenciais_fotos ?? [])));
+    }
+
+    /**
+     * Quais categorias de entorno têm dado real (e portanto podem virar
+     * seção na descrição). A tela usa isto para avisar o corretor e
+     * oferecer "Pesquisar novamente" — categoria vazia nunca vira texto
+     * público. Calculado, nunca persistido.
+     *
+     * @return array{pesquisado: bool, categorias: array<int, array{chave: string, rotulo: string, tem_dados: bool}>}
+     */
+    public function getEntornoStatusAttribute(): array
+    {
+        return ConsolidacaoFatosImovelService::statusEntorno($this->localizacao);
     }
 
     /**
@@ -230,6 +407,15 @@ class ImovelStaging extends Model
         }
 
         return ['foto_id' => $fotoId, 'mensagem' => $alerta];
+    }
+
+    /**
+     * Anúncio publicado (fotos públicas). Status configurável em
+     * config/fotos.php; o padrão é só "propagado".
+     */
+    public function estaPublicado(): bool
+    {
+        return in_array($this->status_propagacao, (array) config('fotos.status_publicados', ['propagado']), true);
     }
 
     public function fotos(): HasMany

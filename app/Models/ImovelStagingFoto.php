@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArmazenamentoFotos;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,26 +53,63 @@ class ImovelStagingFoto extends Model
      * houver, senão o arquivo original. É o que a grade de fotos, a capa e a
      * revisão final devem exibir — nunca precisam saber se existe edição.
      */
-    public function getUrlAttribute(): string
+    public function getUrlAttribute(): ?string
     {
-        if ($this->edicao_ativa_id !== null && $this->edicaoAtiva?->caminho_arquivo_editado) {
-            return url('/storage/'.$this->edicaoAtiva->caminho_arquivo_editado);
+        // Consulta parcial (sem id/imovel_staging_id): não há como montar a URL.
+        if ($this->id === null || $this->imovel_staging_id === null) {
+            return null;
         }
 
-        return $this->getUrlOriginalAttribute();
+        if ($this->anuncioPublicado()) {
+            $caminho = $this->caminhoAtivo();
+
+            // Anúncio publicado: link /storage legado preservado enquanto o
+            // arquivo estiver no disco público; senão, rota pública da foto.
+            return ArmazenamentoFotos::estaNoPublico($caminho)
+                ? url('/storage/'.$caminho)
+                : route('anuncios.foto', ['foto' => $this->id, 'v' => $this->edicao_ativa_id ?? 0]);
+        }
+
+        // Rascunho: só pela rota autenticada (dono do rascunho ou admin).
+        return route('fotos.arquivo', [
+            'imovelStaging' => $this->imovel_staging_id,
+            'foto' => $this->id,
+            'v' => $this->edicao_ativa_id ?? 0,
+        ]);
     }
 
     /**
      * URL do arquivo ORIGINAL (caminho), sempre — independentemente de
      * existir edição ativa. Usado pela tela de comparação lado a lado.
      */
-    public function getUrlOriginalAttribute(): string
+    public function getUrlOriginalAttribute(): ?string
     {
-        return url('/storage/'.$this->caminho);
+        if ($this->id === null || $this->imovel_staging_id === null) {
+            return null;
+        }
+
+        if ($this->anuncioPublicado() && ArmazenamentoFotos::estaNoPublico($this->caminho)) {
+            return url('/storage/'.$this->caminho);
+        }
+
+        return route('fotos.arquivo.original', ['imovelStaging' => $this->imovel_staging_id, 'foto' => $this->id]);
     }
 
     /**
-     * Caminho (no disco "public", não URL) do conteúdo ATIVO desta foto —
+     * As fotos seguem as permissões do rascunho; só ficam públicas quando o
+     * anúncio está publicado (ImovelStaging::estaPublicado()).
+     */
+    public function anuncioPublicado(): bool
+    {
+        $staging = $this->relationLoaded('imovelStaging')
+            ? $this->imovelStaging
+            : ImovelStaging::query()->select(['id', 'status_propagacao'])->find($this->imovel_staging_id);
+
+        return (bool) $staging?->estaPublicado();
+    }
+
+    /**
+     * Caminho relativo (no disco da foto, não URL) do conteúdo ATIVO desta foto —
      * mesma resolução de getUrlAttribute(), mas devolvendo o caminho bruto
      * em vez da URL pública. Usado pelo pacote de entrega ao Prontos, que
      * precisa do arquivo de verdade, não de um link.

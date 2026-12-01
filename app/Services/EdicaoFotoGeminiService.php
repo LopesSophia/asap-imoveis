@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Exceptions\EdicaoFotoException;
+use App\Support\ArmazenamentoFotos;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class EdicaoFotoGeminiService
@@ -63,7 +63,7 @@ class EdicaoFotoGeminiService
             throw new EdicaoFotoException('GOOGLE_GEMINI_API_KEY não está configurada no .env.');
         }
 
-        $imagemBase64 = base64_encode(Storage::disk('public')->get($caminhoOriginal));
+        $imagemBase64 = base64_encode((string) ArmazenamentoFotos::ler($caminhoOriginal));
         $mediaType = $this->detectarMediaType($caminhoOriginal);
 
         $payload = [
@@ -101,7 +101,7 @@ class EdicaoFotoGeminiService
             throw new EdicaoFotoException('A API do Gemini retornou um arquivo que não é uma imagem válida.');
         }
 
-        $gravado = Storage::disk('public')->put($caminhoDestino, $bytesImagem);
+        $gravado = ArmazenamentoFotos::gravar($caminhoDestino, $bytesImagem);
 
         if (! $gravado) {
             throw new EdicaoFotoException('Não foi possível gravar o arquivo da foto editada no disco.');

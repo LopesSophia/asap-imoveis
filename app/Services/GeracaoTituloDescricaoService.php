@@ -18,63 +18,35 @@ class GeracaoTituloDescricaoService
     private const TOOL_NAME = 'gerar_descricao_imovel';
 
     /**
-     * 3.000+ caracteres de descrição em português ficam bem acima do que
-     * 1024 tokens comportam — 4096 dá folga real para o mínimo exigido
-     * mais os rótulos e a formatação.
+     * A resposta traz só o texto final da descrição — 4096 tokens dão folga
+     * real mesmo para imóveis com entorno completo.
      */
     private const MAX_TOKENS = 4096;
 
-    private const TAMANHO_MINIMO_PARAGRAFO_INICIAL = 350;
-
-    private const TAMANHO_MAXIMO_PARAGRAFO_INICIAL = 400;
-
-    private const TAMANHO_MINIMO_DESCRICAO = 3000;
-
     /**
-     * Uma descrição de 3.000+ caracteres pode legitimamente demorar perto
-     * (ou além) do timeout padrão de 30s do Laravel — foi exatamente essa
-     * a causa raiz de "cURL error 28" observada em produção. 150s dá folga
-     * real, e o job assíncrono (GerarDescricaoImovelJob) que chama este
-     * método não tem o limite de 30s de uma requisição HTTP síncrona.
+     * Uma geração com o script oficial completo pode passar do
+     * timeout padrão de 30s do Laravel (causa raiz do antigo "cURL error
+     * 28"). 150s dá folga real, e o job assíncrono (GerarDescricaoImovelJob)
+     * que chama este método não tem o limite de uma requisição síncrona.
      */
     private const TIMEOUT_SEGUNDOS = 150;
 
     /**
-     * Cada tentativa aqui é INTERNA a uma única execução do job — não gera
-     * nem consome um novo job. Cobre tanto falhas HTTP transitórias
-     * (timeout/conexão, 429, 5xx) quanto respostas que vieram fora do
-     * contrato (parágrafo/tamanho/rótulos errados): neste último caso, a
-     * violação é devolvida à IA como instrução corretiva na tentativa
-     * seguinte, em vez de simplesmente tentar de novo às cegas.
+     * UMA chamada à IA por geração — sem revisão automática nem nova
+     * tentativa. O texto utilizável é sempre salvo; divergências viram
+     * pontos de revisão para o corretor (ValidadorDescricaoService::
+     * revisaoParaCorretor), sem custo de IA.
      */
-    private const MAX_TENTATIVAS = 3;
-
-    private const BACKOFF_SEGUNDOS = [3, 8];
+    public const MAX_CHAMADAS_IA = 1;
 
     /**
-     * Rótulos que aparecem em QUALQUER tipo de imóvel — CONDOMÍNIO e
-     * ACEITA PET são tratados à parte por serem condicionais.
-     *
-     * @var string[]
-     */
-    private const ROTULOS_SEMPRE_OBRIGATORIOS = [
-        'O IMÓVEL',
-        'DIFERENCIAIS',
-        'VIAS DE ACESSO',
-        'SHOPPINGS PRÓXIMOS',
-        'COMÉRCIOS PRÓXIMOS',
-        'OPÇÕES DE LAZER',
-        'COLÉGIOS E UNIVERSIDADES',
-    ];
-
-    private const TEXTO_ACEITA_PET = 'Mediante consulta ao proprietário.';
-
-    /**
-     * Título DETERMINÍSTICO — nunca depende da IA. Formato exato:
-     * "Apartamento 75 m², 2 quartos, venda Tatuapé" (residencial) ou
-     * "Comercial 120 m², 3 vagas, locação Centro" (comercial). Retorna
-     * null se faltar algum dado obrigatório para montar o título (nunca
-     * gera um título incompleto ou com placeholder).
+     * Título DETERMINÍSTICO — nunca depende da IA. Estrutura do script
+     * oficial §3 (tipo + metragem + quartos + vagas + finalidade + bairro):
+     * "Apartamento 59 m², 2 quartos, 2 vagas, locação no Tatuapé"
+     * (residencial; vagas só quando existem) ou "Comercial 120 m², 3 vagas,
+     * locação no Centro". O nome do edifício/condomínio NUNCA entra.
+     * Retorna null se faltar algum dado obrigatório (nunca gera um título
+     * incompleto ou com placeholder).
      */
     public function gerarTitulo(ImovelStaging $imovelStaging): ?string
     {
@@ -87,38 +59,61 @@ class GeracaoTituloDescricaoService
             return null;
         }
 
+        $partes = ["{$tipo} ".$this->formatarNumero((float) $metragem).' m²'];
+
         if ($this->ehComercial($imovelStaging)) {
-            $quantidade = $imovelStaging->vagas;
-            $unidade = 'vaga';
+            if ($imovelStaging->vagas === null) {
+                return null;
+            }
+            $partes[] = $this->quantidade((int) $imovelStaging->vagas, 'vaga');
         } else {
-            $quantidade = $imovelStaging->quartos;
-            $unidade = 'quarto';
+            if ($imovelStaging->quartos === null) {
+                return null;
+            }
+            $partes[] = $this->quantidade((int) $imovelStaging->quartos, 'quarto');
+            if ((int) $imovelStaging->vagas > 0) {
+                $partes[] = $this->quantidade((int) $imovelStaging->vagas, 'vaga');
+            }
         }
 
-        if ($quantidade === null) {
-            return null;
-        }
+        $partes[] = "{$negociacaoTexto} ".self::preposicaoBairro($bairro)." {$bairro}";
 
-        $quantidadeTexto = "{$quantidade} ".($quantidade == 1 ? $unidade : $unidade.'s');
-        $metragemTexto = $this->formatarNumero((float) $metragem);
+        return implode(', ', $partes);
+    }
 
-        return "{$tipo} {$metragemTexto} m², {$quantidadeTexto}, {$negociacaoTexto} {$bairro}";
+    private function quantidade(int $quantidade, string $unidade): string
+    {
+        return "{$quantidade} ".($quantidade === 1 ? $unidade : $unidade.'s');
     }
 
     /**
-     * Gera a descrição via IA, mas nunca confia cegamente na resposta: ela
-     * é validada programaticamente contra o contrato completo (parágrafo
-     * inicial, rótulos aplicáveis, tamanho mínimo, proibições) ANTES de
-     * ser devolvida — uma resposta fora do contrato nunca é retornada
-     * (e portanto nunca é persistida pelo chamador). Chamado de dentro de
-     * GerarDescricaoImovelJob (assíncrono) — nunca síncrono numa requisição
-     * HTTP do corretor, já que uma descrição de 3.000+ caracteres pode
-     * legitimamente ultrapassar o timeout de uma request comum.
+     * "no Tatuapé", "na Vila Mariana", "em Moema" — listas em
+     * config/titulo_anuncio.php; bairro desconhecido usa "em".
+     */
+    public static function preposicaoBairro(string $bairro): string
+    {
+        $normalizado = mb_strtolower(trim($bairro));
+        $normalizado = strtr($normalizado, ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c']);
+        $primeira = explode(' ', $normalizado)[0];
+
+        foreach (['nos' => 'prefixos_nos', 'na' => 'prefixos_na', 'no' => 'prefixos_no'] as $preposicao => $chave) {
+            if (in_array($primeira, (array) config('titulo_anuncio.'.$chave, []), true)) {
+                return $preposicao;
+            }
+        }
+
+        return (string) config('titulo_anuncio.preposicao_padrao', 'em');
+    }
+
+    /**
+     * Gera a descrição com UMA chamada à IA e devolve o texto para ser
+     * salvo imediatamente. Nunca descarta por divergência do validador:
+     * o validador roda depois (de graça) e só orienta a revisão manual do
+     * corretor; quem impede concluir é o finalizar().
      *
-     * Tentativas internas (MAX_TENTATIVAS) cobrem tanto falhas HTTP
-     * transitórias (timeout/conexão, 429, 5xx) quanto violação do
-     * contrato — 401/403 e erro definitivo de configuração NUNCA são
-     * repetidos.
+     * Falha (e o job preserva a descrição anterior) somente quando: a API
+     * não responde, há erro técnico de comunicação, a resposta vem sem a
+     * ferramenta ou com descrição vazia.
      *
      * @throws GeracaoTituloDescricaoException
      */
@@ -130,148 +125,139 @@ class GeracaoTituloDescricaoService
             throw new GeracaoTituloDescricaoException('ANTHROPIC_API_KEY não está configurada no .env.');
         }
 
-        $instrucaoCorretiva = null;
+        $fatos = $this->consolidacao()->consolidar($imovelStaging);
+        $autorizados = app(FatosAutorizadosService::class)->montar($imovelStaging, $fatos);
 
-        for ($tentativa = 1; $tentativa <= self::MAX_TENTATIVAS; $tentativa++) {
-            $ultimaTentativa = $tentativa >= self::MAX_TENTATIVAS;
+        $resultado = $this->chamarIa(
+            $imovelStaging,
+            $this->systemPrompt(),
+            $this->contexto($fatos, $autorizados),
+            self::TOOL_NAME,
+            'Entrega a descrição final do anúncio, escrita segundo o script oficial a partir dos fatos autorizados do imóvel.',
+            'geracao',
+            1
+        );
 
-            try {
-                $resposta = Http::timeout(self::TIMEOUT_SEGUNDOS)
-                    ->withHeaders([
-                        'x-api-key' => $apiKey,
-                        'anthropic-version' => self::ANTHROPIC_VERSION,
-                        'content-type' => 'application/json',
-                    ])
-                    ->post(self::ENDPOINT, [
-                        'model' => config('services.anthropic.model'),
-                        'max_tokens' => self::MAX_TOKENS,
-                        'system' => $this->systemPrompt(),
-                        'messages' => [
-                            ['role' => 'user', 'content' => json_encode($this->contexto($imovelStaging, $instrucaoCorretiva), JSON_UNESCAPED_UNICODE)],
-                        ],
-                        'tools' => [
-                            [
-                                'name' => self::TOOL_NAME,
-                                'description' => 'Gera a descrição do anúncio a partir de dados confirmados do imóvel.',
-                                'input_schema' => $this->inputSchema(),
-                            ],
-                        ],
-                        'tool_choice' => ['type' => 'tool', 'name' => self::TOOL_NAME],
-                    ]);
-            } catch (ConnectionException $e) {
-                if ($ultimaTentativa) {
-                    Log::error('GeracaoTituloDescricaoService: falha de conexão persistente ao chamar a Anthropic, tentativas esgotadas.', [
-                        'imovel_staging_id' => $imovelStaging->id,
-                        'tentativas' => $tentativa,
-                        'mensagem' => $e->getMessage(),
-                    ]);
-
-                    throw new GeracaoTituloDescricaoException('Não foi possível gerar a descrição no momento. Tente novamente.');
-                }
-
-                Log::warning('GeracaoTituloDescricaoService: falha de conexão ao chamar a Anthropic, tentando novamente.', [
-                    'imovel_staging_id' => $imovelStaging->id,
-                    'tentativa' => $tentativa,
-                    'mensagem' => $e->getMessage(),
-                ]);
-
-                $this->aguardar(self::BACKOFF_SEGUNDOS[$tentativa - 1] ?? end(self::BACKOFF_SEGUNDOS));
-
-                continue;
-            }
-
-            if ($resposta->failed()) {
-                if (! $this->falhaTransitoria($resposta)) {
-                    Log::error('GeracaoTituloDescricaoService: falha definitiva ao chamar a Anthropic, sem nova tentativa.', [
-                        'imovel_staging_id' => $imovelStaging->id,
-                        'status_http' => $resposta->status(),
-                        'mensagem' => $resposta->json('error.message') ?? $resposta->body(),
-                    ]);
-
-                    throw new GeracaoTituloDescricaoException($this->mensagemAmigavelParaFalhaHttp($resposta->status()));
-                }
-
-                if ($ultimaTentativa) {
-                    Log::error('GeracaoTituloDescricaoService: falha transitória persistente ao chamar a Anthropic, tentativas esgotadas.', [
-                        'imovel_staging_id' => $imovelStaging->id,
-                        'status_http' => $resposta->status(),
-                    ]);
-
-                    throw new GeracaoTituloDescricaoException('Não foi possível gerar a descrição no momento. Tente novamente.');
-                }
-
-                Log::warning('GeracaoTituloDescricaoService: falha transitória ao chamar a Anthropic, tentando novamente.', [
-                    'imovel_staging_id' => $imovelStaging->id,
-                    'tentativa' => $tentativa,
-                    'status_http' => $resposta->status(),
-                ]);
-
-                $this->aguardar(self::BACKOFF_SEGUNDOS[$tentativa - 1] ?? end(self::BACKOFF_SEGUNDOS));
-
-                continue;
-            }
-
-            $blocoToolUse = collect($resposta->json('content', []))
-                ->firstWhere('type', 'tool_use');
-
-            if (! $blocoToolUse || ! isset($blocoToolUse['input']['descricao'])) {
-                if ($ultimaTentativa) {
-                    Log::error('GeracaoTituloDescricaoService: resposta da Anthropic sem a descrição esperada, tentativas esgotadas.', [
-                        'imovel_staging_id' => $imovelStaging->id,
-                    ]);
-
-                    throw new GeracaoTituloDescricaoException('Não foi possível gerar a descrição no momento. Tente novamente.');
-                }
-
-                Log::warning('GeracaoTituloDescricaoService: resposta da Anthropic sem a descrição esperada, tentando novamente.', [
-                    'imovel_staging_id' => $imovelStaging->id,
-                    'tentativa' => $tentativa,
-                ]);
-
-                $instrucaoCorretiva = 'A tentativa anterior não usou a ferramenta '.self::TOOL_NAME.' para devolver a descrição no formato esperado. Gere a descrição novamente, obrigatoriamente através dessa ferramenta.';
-
-                $this->aguardar(self::BACKOFF_SEGUNDOS[$tentativa - 1] ?? end(self::BACKOFF_SEGUNDOS));
-
-                continue;
-            }
-
-            $descricao = trim((string) $blocoToolUse['input']['descricao']);
-
-            $violacoes = $this->validarDescricao($imovelStaging, $descricao);
-
-            if ($violacoes !== []) {
-                // Detalhe técnico (inclusive um recorte do texto gerado, nunca
-                // dados sensíveis) só no log — a exceção que sobe pro chamador
-                // tem mensagem curta e nunca é salva silenciosamente.
-                Log::error('GeracaoTituloDescricaoService: descrição gerada fora do contrato, descartada.', [
-                    'imovel_staging_id' => $imovelStaging->id,
-                    'tentativa' => $tentativa,
-                    'violacoes' => $violacoes,
-                    'tamanho_descricao' => mb_strlen($descricao),
-                ]);
-
-                if ($ultimaTentativa) {
-                    throw new GeracaoTituloDescricaoException(
-                        'A descrição gerada não atende aos critérios de qualidade exigidos. Tente novamente.'
-                    );
-                }
-
-                $instrucaoCorretiva = 'A tentativa anterior de gerar a descrição violou as seguintes regras obrigatórias: '
-                    .implode('; ', $violacoes)
-                    .'. Gere uma nova descrição corrigindo exatamente esses pontos, mantendo tudo o mais que já estava correto.';
-
-                $this->aguardar(self::BACKOFF_SEGUNDOS[$tentativa - 1] ?? end(self::BACKOFF_SEGUNDOS));
-
-                continue;
-            }
-
-            return $descricao;
+        if ($resultado['falha'] === 'definitiva') {
+            throw new GeracaoTituloDescricaoException($this->mensagemAmigavelParaFalhaHttp($resultado['status']));
+        }
+        if ($resultado['falha'] !== null) {
+            throw new GeracaoTituloDescricaoException('Não foi possível gerar a descrição no momento: o serviço não respondeu. Nenhum texto novo foi salvo. Tente novamente.');
+        }
+        $descricao = (string) $resultado['descricao'];
+        if (trim($descricao) === '') {
+            throw new GeracaoTituloDescricaoException('A IA não devolveu uma descrição aproveitável. Nenhum texto novo foi salvo. Tente novamente.');
         }
 
-        // Inalcançável na prática (o laço sempre retorna ou lança antes de
-        // terminar as iterações), mas mantém o método com tipo de retorno
-        // garantido sem depender só do controle de fluxo do for.
-        throw new GeracaoTituloDescricaoException('Não foi possível gerar a descrição no momento. Tente novamente.');
+        // Validação gratuita, só para o registro interno: nada é descartado.
+        $this->registrarAvisos($imovelStaging, $this->mensagens(app(ValidadorDescricaoService::class)->validar($imovelStaging, $descricao, $fatos)));
+
+        return $descricao;
+    }
+
+    /**
+     * Uma chamada à IA. Nunca repete.
+     *
+     * @param  array<int, array{type: string, text: string}>  $system
+     * @param  array<string, mixed>  $conteudo
+     * @return array{descricao: ?string, falha: ?string, status: int}
+     */
+    private function chamarIa(ImovelStaging $imovelStaging, array $system, array $conteudo, string $ferramenta, string $descricaoFerramenta, string $etapa, int $chamada): array
+    {
+        try {
+            $resposta = Http::timeout(self::TIMEOUT_SEGUNDOS)
+                ->withHeaders([
+                    'x-api-key' => config('services.anthropic.key'),
+                    'anthropic-version' => self::ANTHROPIC_VERSION,
+                    'content-type' => 'application/json',
+                ])
+                ->post(self::ENDPOINT, [
+                    'model' => config('services.anthropic.model'),
+                    'max_tokens' => self::MAX_TOKENS,
+                    'system' => $system,
+                    'messages' => [
+                        ['role' => 'user', 'content' => json_encode($conteudo, JSON_UNESCAPED_UNICODE)],
+                    ],
+                    'tools' => [
+                        [
+                            'name' => $ferramenta,
+                            'description' => $descricaoFerramenta,
+                            'input_schema' => $this->inputSchema(),
+                        ],
+                    ],
+                    'tool_choice' => ['type' => 'tool', 'name' => $ferramenta],
+                ]);
+        } catch (ConnectionException $e) {
+            Log::warning('GeracaoTituloDescricaoService: falha de conexão ao chamar a Anthropic.', [
+                'imovel_staging_id' => $imovelStaging->id,
+                'etapa' => $etapa,
+                'chamada' => $chamada,
+                'mensagem' => $e->getMessage(),
+            ]);
+
+            return ['descricao' => null, 'falha' => 'transitoria', 'status' => 0];
+        }
+
+        if ($resposta->failed()) {
+            $definitiva = ! $this->falhaTransitoria($resposta);
+            Log::warning('GeracaoTituloDescricaoService: falha HTTP ao chamar a Anthropic.', [
+                'imovel_staging_id' => $imovelStaging->id,
+                'etapa' => $etapa,
+                'chamada' => $chamada,
+                'status_http' => $resposta->status(),
+                'definitiva' => $definitiva,
+                'mensagem' => $resposta->json('error.message') ?? $resposta->body(),
+            ]);
+
+            return ['descricao' => null, 'falha' => $definitiva ? 'definitiva' : 'transitoria', 'status' => $resposta->status()];
+        }
+
+        $bloco = collect($resposta->json('content', []))->firstWhere('type', 'tool_use');
+        if (! $bloco || ! isset($bloco['input']['descricao'])) {
+            Log::warning('GeracaoTituloDescricaoService: resposta da Anthropic sem a descrição esperada.', [
+                'imovel_staging_id' => $imovelStaging->id,
+                'etapa' => $etapa,
+                'chamada' => $chamada,
+            ]);
+
+            return ['descricao' => null, 'falha' => 'sem_ferramenta', 'status' => $resposta->status()];
+        }
+
+        return ['descricao' => self::normalizarGrafias(trim((string) $bloco['input']['descricao'])), 'falha' => null, 'status' => $resposta->status()];
+    }
+
+    /** @param  string[]  $pontos */
+    private function registrarAvisos(ImovelStaging $imovelStaging, array $pontos): void
+    {
+        if ($pontos !== []) {
+            Log::info('GeracaoTituloDescricaoService: descrição salva com pontos para o corretor revisar.', [
+                'imovel_staging_id' => $imovelStaging->id,
+                'pontos' => $pontos,
+            ]);
+        }
+    }
+
+    /**
+     * Normalização determinística de grafia aplicada ao texto da IA antes
+     * de validar/persistir (nunca ao texto editado pelo corretor):
+     * "semi mobiliado"/"semi-mobiliado" → "semimobiliado".
+     */
+    public static function normalizarGrafias(string $descricao): string
+    {
+        return (string) preg_replace_callback(
+            '/\b(semi)[\s-](mobiliad[oa]s?)\b/iu',
+            fn (array $m) => $m[1].mb_strtolower($m[2]),
+            $descricao
+        );
+    }
+
+    /**
+     * @param  array<int, array{mensagem: string}>  $violacoes
+     * @return string[]
+     */
+    private function mensagens(array $violacoes): array
+    {
+        return array_values(array_unique(array_map(fn (array $v) => $v['mensagem'], $violacoes)));
     }
 
     /**
@@ -299,113 +285,29 @@ class GeracaoTituloDescricaoService
     }
 
     /**
-     * Isolado num método próprio (em vez de sleep() direto) só para poder
-     * ser mockado nos testes — sem isso, os testes de retry realmente
-     * dormiriam alguns segundos a cada execução.
-     */
-    protected function aguardar(int $segundos): void
-    {
-        if ($segundos > 0) {
-            sleep($segundos);
-        }
-    }
-
-    /**
+     * Validação programática do contrato editorial — delegada a
+     * ValidadorDescricaoService (o mesmo motor usado no relatório de
+     * qualidade, para as duas checagens nunca divergirem).
+     *
+     * @param  array<string, mixed>|null  $fatos
      * @return string[] Violações do contrato — vazio significa que a
      *                  descrição está dentro do esperado.
      */
-    private function validarDescricao(ImovelStaging $imovelStaging, string $descricao): array
+    public function validarDescricao(ImovelStaging $imovelStaging, string $descricao, ?array $fatos = null): array
     {
-        $violacoes = [];
-
-        $paragrafoInicial = $this->extrairParagrafoInicial($descricao);
-        $tamanhoParagrafo = mb_strlen($paragrafoInicial);
-
-        if ($tamanhoParagrafo < self::TAMANHO_MINIMO_PARAGRAFO_INICIAL || $tamanhoParagrafo > self::TAMANHO_MAXIMO_PARAGRAFO_INICIAL) {
-            $violacoes[] = sprintf(
-                'parágrafo inicial fora do intervalo %d–%d caracteres (tem %d)',
-                self::TAMANHO_MINIMO_PARAGRAFO_INICIAL,
-                self::TAMANHO_MAXIMO_PARAGRAFO_INICIAL,
-                $tamanhoParagrafo
-            );
-        }
-
-        $tamanhoTotal = mb_strlen($descricao);
-        if ($tamanhoTotal < self::TAMANHO_MINIMO_DESCRICAO) {
-            $violacoes[] = 'descrição abaixo do mínimo de '.self::TAMANHO_MINIMO_DESCRICAO." caracteres (tem {$tamanhoTotal})";
-        }
-
-        if (preg_match('/[\'’`]/u', $descricao)) {
-            $violacoes[] = 'descrição contém apóstrofo';
-        }
-
-        if (! empty($imovelStaging->nome_edificio) && mb_stripos($descricao, (string) $imovelStaging->nome_edificio) !== false) {
-            $violacoes[] = 'descrição menciona o nome do condomínio/edifício';
-        }
-
-        foreach (self::ROTULOS_SEMPRE_OBRIGATORIOS as $rotulo) {
-            if (! $this->contemRotulo($descricao, $rotulo)) {
-                $violacoes[] = "rótulo obrigatório ausente: {$rotulo}";
-            } elseif ($this->temLinhaEmBrancoAposRotulo($descricao, $rotulo)) {
-                $violacoes[] = "linha em branco logo após o rótulo {$rotulo}";
-            }
-        }
-
-        $ehComercial = $this->ehComercial($imovelStaging);
-        $temCondominio = $this->contemRotulo($descricao, 'CONDOMÍNIO');
-        $deveTerCondominio = ! $ehComercial && (bool) $imovelStaging->em_condominio;
-
-        if ($ehComercial && $temCondominio) {
-            $violacoes[] = 'rótulo CONDOMÍNIO não deveria aparecer em imóvel comercial';
-        } elseif ($deveTerCondominio && ! $temCondominio) {
-            $violacoes[] = 'rótulo CONDOMÍNIO ausente (imóvel residencial em condomínio)';
-        } elseif (! $ehComercial && ! $deveTerCondominio && $temCondominio) {
-            $violacoes[] = 'rótulo CONDOMÍNIO presente sem o imóvel estar marcado como em condomínio';
-        }
-
-        $temPet = $this->contemRotulo($descricao, 'ACEITA PET');
-        $deveTerPet = ! $ehComercial && in_array($imovelStaging->negociacao, ['locacao', 'venda_e_locacao'], true);
-
-        if ($ehComercial && $temPet) {
-            $violacoes[] = 'rótulo ACEITA PET não deveria aparecer em imóvel comercial';
-        } elseif (! $deveTerPet && $temPet) {
-            $violacoes[] = 'rótulo ACEITA PET presente sem negociação de locação';
-        } elseif ($temPet && ! preg_match('/ACEITA PET\s*\n'.preg_quote(self::TEXTO_ACEITA_PET, '/').'/u', $descricao)) {
-            $violacoes[] = 'rótulo ACEITA PET presente sem o texto exato exigido logo em seguida';
-        }
-
-        return $violacoes;
-    }
-
-    private function contemRotulo(string $descricao, string $rotulo): bool
-    {
-        return (bool) preg_match('/(^|\n)'.preg_quote($rotulo, '/').'\s*(\n|$)/u', $descricao);
-    }
-
-    private function temLinhaEmBrancoAposRotulo(string $descricao, string $rotulo): bool
-    {
-        return (bool) preg_match('/(^|\n)'.preg_quote($rotulo, '/').'[ \t]*\n[ \t]*\n/u', $descricao);
+        return array_values(array_unique(array_map(
+            fn (array $violacao) => $violacao['mensagem'],
+            app(ValidadorDescricaoService::class)->validar($imovelStaging, $descricao, $fatos)
+        )));
     }
 
     /**
-     * Parágrafo inicial = tudo antes da primeira linha em branco OU antes
-     * do primeiro rótulo em maiúsculas colado sem linha em branco — o que
-     * vier primeiro.
+     * Resolvido sob demanda (nunca por construtor): os testes usam
+     * partialMock() desta classe, que não executa o construtor.
      */
-    private function extrairParagrafoInicial(string $descricao): string
+    private function consolidacao(): ConsolidacaoFatosImovelService
     {
-        $descricao = trim($descricao);
-        $partes = preg_split('/\n[ \t]*\n/', $descricao, 2);
-        $primeiroBloco = $partes[0] ?? $descricao;
-
-        $todosOsRotulos = array_merge(self::ROTULOS_SEMPRE_OBRIGATORIOS, ['CONDOMÍNIO', 'ACEITA PET']);
-        $padraoRotulos = implode('|', array_map(fn ($r) => preg_quote($r, '/'), $todosOsRotulos));
-
-        if (preg_match('/\n('.$padraoRotulos.')\s*(\n|$)/u', $primeiroBloco, $m, PREG_OFFSET_CAPTURE)) {
-            $primeiroBloco = substr($primeiroBloco, 0, $m[0][1]);
-        }
-
-        return trim($primeiroBloco);
+        return app(ConsolidacaoFatosImovelService::class);
     }
 
     private function ehComercial(ImovelStaging $imovelStaging): bool
@@ -459,53 +361,82 @@ class GeracaoTituloDescricaoService
     }
 
     /**
-     * Só dados JÁ CONFIRMADOS — nome_edificio é DELIBERADAMENTE omitido
-     * (nunca deve aparecer na descrição do anúncio). Inclui TODOS os dados
-     * de localização e entorno confirmados disponíveis, para a descrição
-     * poder citar vias/estabelecimentos/distâncias reais sem inventar.
+     * Contexto enviado à IA = fatos CONSOLIDADOS (nunca os campos crus).
+     * As observações brutas das fotos, o corpus interno do corretor, as
+     * contradições e a análise de relevância do condomínio (métricas,
+     * fontes, justificativa) NUNCA são enviados — do condomínio vai só o
+     * nome e se ele pode ser destacado na abertura. Entorno só com as
+     * categorias que têm dado real; o que estiver em conflito aparece
+     * apenas em "omitir".
      *
-     * $instrucaoCorretiva só é preenchido a partir da 2ª tentativa interna
-     * em diante (ver gerarDescricao()) — descreve exatamente por que a
-     * tentativa anterior foi rejeitada, para a IA corrigir de forma
-     * direcionada em vez de gerar às cegas de novo.
+     * Diferenciais, observações do corretor, observações fotográficas e
+     * localização informada pelo corretor NÃO vão como texto bruto: chegam
+     * como "fatos_autorizados" normalizados (FatosAutorizadosService),
+     * com origem, escopo, ambiente e abrangência; "abertura_obrigatoria"
+     * lista o que não pode faltar no primeiro parágrafo.
      *
+     * @param  array<string, mixed>  $fatos
+     * @param  array{abertura_obrigatoria: array<int, array<string, mixed>>, fatos_autorizados: array<int, array<string, mixed>>}  $autorizados
      * @return array<string, mixed>
      */
-    private function contexto(ImovelStaging $imovelStaging, ?string $instrucaoCorretiva = null): array
+    private function contexto(array $fatos, array $autorizados): array
     {
         return [
-            'tipo_imovel' => $imovelStaging->tipo_imovel,
-            'negociacao' => $imovelStaging->negociacao,
-            'utilizacao' => $imovelStaging->utilizacao,
-            'bairro' => $imovelStaging->bairro,
-            'cidade' => $imovelStaging->cidade,
-            'estado' => $imovelStaging->estado,
-            'metragem' => $imovelStaging->metragem,
-            'area_total' => $imovelStaging->area_total,
-            'quartos' => $imovelStaging->quartos,
-            'suites' => $imovelStaging->suites,
-            'banheiros' => $imovelStaging->banheiros,
-            'salas' => $imovelStaging->salas,
-            'vagas' => $imovelStaging->vagas,
-            'vagas_cobertura' => $imovelStaging->vagas_cobertura,
-            'andar' => $imovelStaging->andar,
-            'ano_construcao' => $imovelStaging->ano_construcao,
-            'mobiliado' => $imovelStaging->mobiliado,
-            'estado_conservacao' => $imovelStaging->estado_conservacao,
-            'em_condominio' => $imovelStaging->em_condominio,
-            'valor' => $imovelStaging->valor,
-            'condominio' => $imovelStaging->condominio,
-            'diferenciais' => $imovelStaging->diferenciais_uniao,
-            'diferenciais_outros' => $imovelStaging->diferenciais_outros_uniao,
-            'observacoes_visuais' => $imovelStaging->observacoes_visuais,
-            'entorno' => $imovelStaging->localizacao,
-            ...($instrucaoCorretiva !== null ? ['instrucao_corretiva' => $instrucaoCorretiva] : []),
+            'imovel' => $fatos['imovel'],
+            // Nome do edifício só chega à IA com relevância confirmada.
+            'condominio' => [
+                'nome' => ($fatos['condominio']['nome_na_abertura'] ?? false) ? $fatos['condominio']['nome'] : null,
+                'nome_na_abertura' => (bool) ($fatos['condominio']['nome_na_abertura'] ?? false),
+            ],
+            'abertura_obrigatoria' => array_column($autorizados['abertura_obrigatoria'], 'fato'),
+            'fatos_autorizados' => array_map(
+                fn (array $f) => array_diff_key($f, ['campo' => 0]),
+                $autorizados['fatos_autorizados']
+            ),
+            // "privativos" só com o que o CORRETOR informou como da unidade:
+            // item visto apenas nas fotos não chega à IA como fato.
+            'lazer_condominio' => isset($fatos['lazer_condominio']) ? [
+                'confirmados' => $fatos['lazer_condominio']['confirmados'],
+                'adicionais' => $fatos['lazer_condominio']['adicionais'],
+                'externos' => $fatos['lazer_condominio']['externos'],
+                'privativos' => $fatos['lazer_condominio']['privativos_corretor'] ?? [],
+            ] : null,
+            'entorno' => (object) $fatos['entorno'],
+            'secoes_entorno_permitidas' => $fatos['secoes_entorno_permitidas'],
+            'permissoes' => $fatos['permissoes'],
+            'omitir' => $fatos['omitir'],
         ];
     }
 
-    private function systemPrompt(): string
+    /**
+     * System prompt em DOIS blocos: [0] o script oficial INTEGRAL, byte a
+     * byte igual ao arquivo canônico (verificado por hash nos testes);
+     * [1] o adaptador técnico do ASAP (campos de entrada, limites factuais
+     * e a seção COMO ESCREVER, que aplica o estilo do script).
+     *
+     * @return array<int, array{type: string, text: string}>
+     */
+    private function systemPrompt(): array
     {
-        return file_get_contents(resource_path('prompts/geracao_titulo_descricao.md'));
+        return [
+            ['type' => 'text', 'text' => self::scriptOficial()],
+            ['type' => 'text', 'text' => (string) file_get_contents(resource_path('prompts/geracao_titulo_descricao.md'))],
+        ];
+    }
+
+    public static function caminhoScriptOficial(): string
+    {
+        return resource_path('prompts/script_oficial_descricao.md');
+    }
+
+    public static function scriptOficial(): string
+    {
+        $texto = @file_get_contents(self::caminhoScriptOficial());
+        if ($texto === false || trim($texto) === '') {
+            throw new GeracaoTituloDescricaoException('Script oficial de descrição não encontrado.');
+        }
+
+        return $texto;
     }
 
     /**
@@ -516,7 +447,10 @@ class GeracaoTituloDescricaoService
         return [
             'type' => 'object',
             'properties' => [
-                'descricao' => ['type' => 'string'],
+                'descricao' => [
+                    'type' => 'string',
+                    'description' => 'Descrição final do anúncio, pronta para publicar, seguindo o script oficial.',
+                ],
             ],
             'required' => ['descricao'],
         ];

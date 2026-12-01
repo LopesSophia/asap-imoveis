@@ -86,7 +86,7 @@ class EdicaoFotoGeminiServiceTest extends TestCase
 
         $this->assertSame('imoveis/1/edicoes/1/1.jpg', $resultado['caminho']);
         $this->assertSame('gemini', $resultado['provider']);
-        Storage::disk('public')->assertExists('imoveis/1/edicoes/1/1.jpg');
+        Storage::disk('local')->assertExists('imoveis/1/edicoes/1/1.jpg');
         $this->assertSame($conteudoOriginalAntes, Storage::disk('public')->get($caminho));
     }
 
@@ -158,7 +158,7 @@ class EdicaoFotoGeminiServiceTest extends TestCase
 
         $this->assertSame('imoveis/1/edicoes/1/1.jpg', $resultado['caminho']);
         Http::assertSentCount(3);
-        Storage::disk('public')->assertExists('imoveis/1/edicoes/1/1.jpg');
+        Storage::disk('local')->assertExists('imoveis/1/edicoes/1/1.jpg');
     }
 
     public function test_503_definitivo_apos_tres_tentativas_internas_marca_erro_sanitizado(): void
@@ -181,7 +181,7 @@ class EdicaoFotoGeminiServiceTest extends TestCase
         }
 
         Http::assertSentCount(3);
-        Storage::disk('public')->assertMissing('imoveis/1/edicoes/1/1.jpg');
+        Storage::disk('local')->assertMissing('imoveis/1/edicoes/1/1.jpg');
     }
 
     public function test_403_nao_repete_chamada(): void
@@ -338,7 +338,7 @@ class EdicaoFotoGeminiServiceTest extends TestCase
             $this->assertStringContainsString('não é uma imagem válida', $e->getMessage());
         }
 
-        Storage::disk('public')->assertMissing('imoveis/1/edicoes/1/1.jpg');
+        Storage::disk('local')->assertMissing('imoveis/1/edicoes/1/1.jpg');
     }
 
     public function test_falha_ao_gravar_arquivo_no_disco_lanca_excecao(): void
@@ -346,10 +346,11 @@ class EdicaoFotoGeminiServiceTest extends TestCase
         config(['services.gemini.key' => 'fake-key']);
         Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->respostaComImagem(), 200)]);
 
-        $discoMock = \Mockery::mock();
+        $discoMock = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
         $discoMock->shouldReceive('get')->andReturn('conteudo-fake-da-foto-original');
+        $discoMock->shouldReceive('exists')->andReturn(true);
         $discoMock->shouldReceive('put')->andReturn(false);
-        Storage::shouldReceive('disk')->with('public')->andReturn($discoMock);
+        Storage::shouldReceive('disk')->andReturn($discoMock);
 
         $service = app(EdicaoFotoGeminiService::class);
 

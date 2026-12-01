@@ -10,6 +10,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\IsolaFaixaDeTamanho;
 use Tests\TestCase;
 
 /**
@@ -27,11 +29,14 @@ use Tests\TestCase;
  */
 class GeracaoTituloDescricaoTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, IsolaFaixaDeTamanho;
 
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Assunto destes testes não é o tamanho (ver FaixaTamanhoDescricaoTest).
+        $this->isolarFaixaDeTamanho();
 
         // aguardar() é o único ponto de sleep() real do serviço — mockado
         // pra os testes de retry não dormirem de verdade (mesmo padrão já
@@ -47,6 +52,10 @@ class GeracaoTituloDescricaoTest extends TestCase
             'corretor_id' => User::factory()->create()->id,
             'tipo_imovel' => 'apartamento',
             'status_propagacao' => 'rascunho',
+            // Fonte dos itens citados no texto de referência (comodidade sem
+            // fonte bloqueia a descrição).
+            'diferenciais_outros' => ['sacada com vista urbana', 'fechadura eletrônica', 'salão de festas', 'elevador'],
+            'observacoes_corretor' => 'Piscina, academia e churrasqueira no condomínio.',
         ], $atributos));
     }
 
@@ -63,36 +72,30 @@ class GeracaoTituloDescricaoTest extends TestCase
         ];
     }
 
+    private const ABERTURA_VALIDA = 'Apartamento para locação no Tatuapé com dormitório em suíte, cozinha americana integrada à sala e sacada com vista urbana. '
+        .'A unidade conta com armários planejados, acabamento moderno e fechadura eletrônica. O condomínio oferece piscina '
+        .'no rooftop, academia e churrasqueira, reunindo opções de lazer e praticidade em um mesmo endereço do bairro.';
+
     /**
-     * Monta uma descrição REALMENTE compatível com o contrato (parágrafo
-     * inicial de 350-400 caracteres, 3000+ caracteres totais, rótulos
-     * corretos sem linha em branco após cada um) — usada como fixture de
-     * "resposta boa da IA" em vários testes.
+     * Descrição REALMENTE compatível com o script oficial (abertura com
+     * tipo, finalidade e bairro, O IMÓVEL, seções condicionais, nenhuma
+     * seção de entorno sem dado, chamada final curta) — e propositalmente
+     * CURTA: não existe tamanho mínimo.
      */
     private function descricaoValida(bool $comCondominio, bool $comPet): string
     {
-        $paragrafoInicial = mb_substr(trim(str_repeat(
-            'Ótimo apartamento com excelente localização e muita luz natural durante todo o dia. ',
-            5
-        )), 0, 375);
-
-        $corpo = str_repeat('Texto de preenchimento realista sobre o imóvel e a região ao redor dele. ', 45);
-
-        $secoes = "O IMÓVEL\n{$corpo}\n\n";
+        $texto = self::ABERTURA_VALIDA."\n\n"
+            ."O IMÓVEL\nA planta reúne sala de estar e jantar, cozinha integrada e dormitório em suíte com armários planejados. "
+            ."A sacada recebe boa ventilação e tem vista urbana. O acesso conta com fechadura eletrônica.\n\n";
         if ($comCondominio) {
-            $secoes .= "CONDOMÍNIO\n{$corpo}\n\n";
+            $texto .= "CONDOMÍNIO\nAs áreas comuns incluem piscina no rooftop, academia, churrasqueira e salão de festas, além de portaria.\n\n";
         }
-        $secoes .= "DIFERENCIAIS\n{$corpo}\n\n";
+        $texto .= "DIFERENCIAIS\nEdifício com elevador e bicicletário para os moradores.\n\n";
         if ($comPet) {
-            $secoes .= "ACEITA PET\nMediante consulta ao proprietário.\n\n";
+            $texto .= "ACEITA PET\nMediante consulta ao proprietário.\n\n";
         }
-        $secoes .= "VIAS DE ACESSO\n{$corpo}\n\n";
-        $secoes .= "SHOPPINGS PRÓXIMOS\n{$corpo}\n\n";
-        $secoes .= "COMÉRCIOS PRÓXIMOS\n{$corpo}\n\n";
-        $secoes .= "OPÇÕES DE LAZER\n{$corpo}\n\n";
-        $secoes .= "COLÉGIOS E UNIVERSIDADES\n{$corpo}\n\n";
 
-        return $paragrafoInicial."\n\n".$secoes.'Entre em contato para agendar uma visita.';
+        return $texto.'Agende uma visita e conheça o imóvel.';
     }
 
     // ======================================================================
@@ -102,7 +105,8 @@ class GeracaoTituloDescricaoTest extends TestCase
     /**
      * O exemplo exato exigido: dados reais (apartamento, 78 m², 2 quartos,
      * venda, Vila Mariana, marcado como reformado) precisam produzir
-     * EXATAMENTE "Apartamento 78 m², 2 quartos, venda Vila Mariana" — sem
+     * EXATAMENTE "Apartamento 78 m², 2 quartos, venda na Vila Mariana" (script
+     * oficial §3; sem vaga cadastrada, as vagas não entram) — sem
      * "reformado", sem nome de condomínio, sem nenhum adjetivo.
      *
      * Descrição pré-preenchida (conteúdo manual do corretor) para isolar
@@ -129,7 +133,7 @@ class GeracaoTituloDescricaoTest extends TestCase
 
         $response->assertStatus(200);
         $this->assertSame(
-            'Apartamento 78 m², 2 quartos, venda Vila Mariana',
+            'Apartamento 78 m², 2 quartos, venda na Vila Mariana',
             $imovelStaging->fresh()->titulo_site
         );
 
@@ -155,7 +159,7 @@ class GeracaoTituloDescricaoTest extends TestCase
             ->assertStatus(200);
 
         $this->assertSame(
-            'Comercial 120 m², 3 vagas, locação Centro',
+            'Comercial 120 m², 3 vagas, locação no Centro',
             $imovelStaging->fresh()->titulo_site
         );
     }
@@ -213,7 +217,7 @@ class GeracaoTituloDescricaoTest extends TestCase
 
         $fresh = $imovelStaging->fresh();
         // Título já veio pronto na mesma resposta — nunca espera o job.
-        $this->assertSame('Apartamento 78 m², 2 quartos, venda Vila Mariana', $fresh->titulo_site);
+        $this->assertSame('Apartamento 78 m², 2 quartos, venda na Vila Mariana', $fresh->titulo_site);
         $this->assertSame(ImovelStaging::DESCRICAO_PENDENTE, $fresh->descricao_geracao_status);
         $this->assertNull($fresh->descricao_gerada);
 
@@ -236,7 +240,8 @@ class GeracaoTituloDescricaoTest extends TestCase
         $imovelStaging = $this->criarRascunho([
             'negociacao' => 'locacao',
             'em_condominio' => true,
-            'bairro' => 'Vila Mariana',
+            'bairro' => 'Tatuapé',
+            'observacoes_corretor' => 'Piscina, academia e churrasqueira no condomínio.',
         ]);
 
         $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
@@ -247,162 +252,85 @@ class GeracaoTituloDescricaoTest extends TestCase
 
         $this->assertNotNull($salva);
         $this->assertSame(ImovelStaging::DESCRICAO_CONCLUIDA, $fresh->descricao_geracao_status);
-        $this->assertGreaterThanOrEqual(3000, mb_strlen($salva));
+        // Bem abaixo dos antigos 3.000 caracteres e mesmo assim aprovada,
+        // sem nenhum preenchimento adicional.
+        $this->assertLessThan(3000, mb_strlen($salva));
+        $this->assertSame($descricao, $salva);
         $this->assertStringContainsString("O IMÓVEL\n", $salva);
         $this->assertStringContainsString("CONDOMÍNIO\n", $salva);
         $this->assertStringContainsString("DIFERENCIAIS\n", $salva);
         $this->assertStringContainsString("ACEITA PET\nMediante consulta ao proprietário.", $salva);
-        $this->assertStringContainsString("VIAS DE ACESSO\n", $salva);
-        $this->assertStringContainsString("SHOPPINGS PRÓXIMOS\n", $salva);
-        $this->assertStringContainsString("COMÉRCIOS PRÓXIMOS\n", $salva);
-        $this->assertStringContainsString("OPÇÕES DE LAZER\n", $salva);
-        $this->assertStringContainsString("COLÉGIOS E UNIVERSIDADES\n", $salva);
+        // Sem enriquecimento de localização: nenhuma seção de entorno.
+        $this->assertStringNotContainsString('VIAS DE ACESSO', $salva);
+        $this->assertStringNotContainsString('SHOPPINGS PRÓXIMOS', $salva);
         $this->assertStringNotContainsString("'", $salva);
     }
 
-    public function test_descricao_abaixo_do_minimo_de_caracteres_e_rejeitada_e_nao_persistida(): void
+    public function test_descricao_curta_e_salva_e_o_tamanho_vira_ponto_de_revisao(): void
     {
-        $descricaoCurta = "Parágrafo inicial curto demais para o contrato exigido aqui.\n\nO IMÓVEL\nTexto breve.";
+        $this->usarFaixaDeTamanhoReal();
+        $descricaoCurta = "Apartamento para locação com sala e cozinha.\n\nO IMÓVEL\nTexto breve.";
         Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricaoCurta), 200)]);
 
         $imovelStaging = $this->criarRascunho();
 
-        $response = $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao");
+        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")->assertStatus(200);
 
-        // O endpoint sempre devolve 200 — a descrição é gerada de forma
-        // assíncrona; falha na validação do contrato vira status "erro" no
-        // staging, nunca uma resposta HTTP de erro para este endpoint.
-        $response->assertStatus(200);
+        // Nunca descartada: o corretor completa o texto à mão.
         $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
-    }
+        $this->assertSame(ImovelStaging::DESCRICAO_CONCLUIDA, $fresh->descricao_geracao_status);
+        $this->assertSame($descricaoCurta, $fresh->descricao_gerada);
 
-    public function test_descricao_sem_rotulo_obrigatorio_e_rejeitada_e_nao_persistida(): void
-    {
-        // Válida em tudo, exceto que "DIFERENCIAIS" foi removido.
-        $descricao = str_replace("DIFERENCIAIS\n".str_repeat('Texto de preenchimento realista sobre o imóvel e a região ao redor dele. ', 45)."\n\n", '', $this->descricaoValida(false, false));
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
-
-        $imovelStaging = $this->criarRascunho();
-
-        $response = $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao");
-
-        $response->assertStatus(200);
-        $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
-    }
-
-    public function test_descricao_com_apostrofo_e_rejeitada_e_nao_persistida(): void
-    {
-        $descricao = str_replace('Ótimo apartamento', "Ótimo apartamento d'época", $this->descricaoValida(false, false));
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
-
-        $imovelStaging = $this->criarRascunho();
-
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
-
-        $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
-    }
-
-    public function test_descricao_mencionando_nome_do_edificio_e_rejeitada_e_nao_persistida(): void
-    {
-        $descricao = str_replace('Ótimo apartamento', 'Ótimo apartamento no Edifício Aurora Dourada', $this->descricaoValida(false, false));
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
-
-        $imovelStaging = $this->criarRascunho(['nome_edificio' => 'Edifício Aurora Dourada']);
-
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
-
-        $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
+        $revisao = $this->getJson("/api/imoveis-staging/{$imovelStaging->id}/status-descricao")->json('revisao_descricao');
+        $this->assertSame('Descrição gerada. Revise os pontos abaixo antes de concluir.', $revisao['mensagem']);
+        $this->assertContains('A descrição ficou abaixo de 1.800 caracteres.', $revisao['pontos']);
+        $this->assertTrue($revisao['impede_concluir']);
     }
 
     /**
-     * Imóvel comercial: CONDOMÍNIO e ACEITA PET NUNCA podem aparecer, mesmo
-     * que a IA os inclua — a resposta é rejeitada inteira, não "aparada".
+     * Estrutura e estilo NUNCA bloqueiam: rótulo ausente, apóstrofo, linha
+     * em branco, texto de pet diferente do padrão, CONDOMÍNIO ausente,
+     * nome de edifício cadastrado sem relevância confirmada ou seções em
+     * imóvel comercial — o texto factual é salvo (com aviso interno).
+     *
+     * @return array<string, array{0: callable(string): string, 1: array<string, mixed>, 2: bool, 3: bool}>
      */
-    public function test_descricao_comercial_com_condominio_ou_aceita_pet_e_rejeitada(): void
+    public static function variacoesEditoriais(): array
     {
-        $descricao = $this->descricaoValida(comCondominio: true, comPet: true);
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
+        return [
+            'sem O IMÓVEL' => [fn (string $t) => str_replace("O IMÓVEL
+", '', $t), [], false, false],
+            'apóstrofo' => [fn (string $t) => str_replace('Apartamento para locação no Tatuapé', "Apartamento d'época para locação no Tatuapé", $t), [], false, false],
+            'nome do edifício sem relevância' => [fn (string $t) => str_replace('Apartamento para locação no Tatuapé', 'Apartamento para locação no Edifício Aurora Dourada, no Tatuapé', $t), ['nome_edificio' => 'Edifício Aurora Dourada'], false, false],
+            'comercial com CONDOMÍNIO e PET' => [fn (string $t) => $t, ['tipo_imovel' => 'comercial', 'utilizacao' => 'comercial', 'negociacao' => 'locacao'], true, true],
+            'condomínio sem rótulo CONDOMÍNIO' => [fn (string $t) => $t, ['em_condominio' => true], false, false],
+            'texto de pet diferente' => [fn (string $t) => str_replace('Mediante consulta ao proprietário.', 'Consulte a imobiliária sobre animais de estimação.', $t), ['negociacao' => 'locacao'], false, true],
+            'linha em branco após rótulo' => [fn (string $t) => str_replace("O IMÓVEL
+", "O IMÓVEL
 
-        $imovelStaging = $this->criarRascunho([
-            'tipo_imovel' => 'comercial',
-            'utilizacao' => 'comercial',
-            'negociacao' => 'locacao',
-        ]);
-
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
-
-        $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
+", $t), [], false, false],
+        ];
     }
 
-    /**
-     * Residencial em condomínio: se a IA OMITIR o rótulo CONDOMÍNIO, a
-     * resposta é rejeitada — o rótulo é obrigatório nesse caso, não opcional.
-     */
-    public function test_descricao_residencial_em_condominio_sem_rotulo_condominio_e_rejeitada(): void
+    #[DataProvider('variacoesEditoriais')]
+    public function test_variacao_editorial_nao_bloqueia_e_e_salva_sem_revisao(callable $variar, array $atributos, bool $comCondominio, bool $comPet): void
     {
-        $descricao = $this->descricaoValida(comCondominio: false, comPet: false);
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
+        $descricao = $variar($this->descricaoValida($comCondominio, $comPet));
+        $chamadas = 0;
+        Http::fake(function () use (&$chamadas, $descricao) {
+            $chamadas++;
 
-        $imovelStaging = $this->criarRascunho(['em_condominio' => true]);
+            return Http::response($this->respostaIaDescricao($descricao), 200);
+        });
 
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
+        $imovelStaging = $this->criarRascunho($atributos);
+
+        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")->assertStatus(200);
 
         $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
-    }
-
-    /**
-     * Residencial para locação: ACEITA PET precisa vir com o texto EXATO
-     * "Mediante consulta ao proprietário." — qualquer variação é rejeitada.
-     */
-    public function test_descricao_com_texto_de_aceita_pet_alterado_e_rejeitada(): void
-    {
-        $descricao = str_replace(
-            'Mediante consulta ao proprietário.',
-            'Consulte a imobiliária sobre animais de estimação.',
-            $this->descricaoValida(comCondominio: false, comPet: true)
-        );
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
-
-        $imovelStaging = $this->criarRascunho(['negociacao' => 'locacao']);
-
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
-
-        $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
-    }
-
-    public function test_descricao_com_linha_em_branco_apos_rotulo_e_rejeitada(): void
-    {
-        $corpo = str_repeat('Texto de preenchimento realista sobre o imóvel e a região ao redor dele. ', 45);
-        $descricao = str_replace("O IMÓVEL\n{$corpo}", "O IMÓVEL\n\n{$corpo}", $this->descricaoValida(false, false));
-        Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($descricao), 200)]);
-
-        $imovelStaging = $this->criarRascunho();
-
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
-
-        $fresh = $imovelStaging->fresh();
-        $this->assertNull($fresh->descricao_gerada);
-        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
+        $this->assertSame(ImovelStaging::DESCRICAO_CONCLUIDA, $fresh->descricao_geracao_status, (string) $fresh->descricao_geracao_erro);
+        $this->assertSame($descricao, $fresh->descricao_gerada);
+        $this->assertSame(1, $chamadas, 'aviso editorial não justifica uma segunda chamada');
     }
 
     public function test_max_tokens_da_chamada_comporta_a_descricao_minima_exigida(): void
@@ -413,8 +341,8 @@ class GeracaoTituloDescricaoTest extends TestCase
         $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao");
 
         Http::assertSent(function ($request) {
-            // 3.000+ caracteres de português não cabem em poucas centenas
-            // de tokens — o limite precisa dar folga real.
+            // Rascunho + revisão + texto final na mesma resposta — o
+            // limite precisa dar folga real.
             return ($request->data()['max_tokens'] ?? 0) >= 3000;
         });
     }
@@ -458,7 +386,7 @@ class GeracaoTituloDescricaoTest extends TestCase
         $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
             ->assertStatus(200);
 
-        $this->assertSame('Apartamento 78 m², 2 quartos, venda Vila Mariana', $imovelStaging->fresh()->titulo_site);
+        $this->assertSame('Apartamento 78 m², 2 quartos, venda na Vila Mariana', $imovelStaging->fresh()->titulo_site);
         Http::assertNothingSent();
     }
 
@@ -478,12 +406,17 @@ class GeracaoTituloDescricaoTest extends TestCase
         // Título teve sucesso (determinístico) mesmo com a descrição falhando.
         $response->assertStatus(200);
         $fresh = $imovelStaging->fresh();
-        $this->assertSame('Apartamento 78 m², 2 quartos, venda Vila Mariana', $fresh->titulo_site);
+        $this->assertSame('Apartamento 78 m², 2 quartos, venda na Vila Mariana', $fresh->titulo_site);
         $this->assertNull($fresh->descricao_gerada);
         $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
     }
 
-    public function test_nome_edificio_nunca_e_enviado_para_a_ia(): void
+    /**
+     * O nome do edifício/condomínio vai à IA (pode ser citado em CONDOMÍNIO
+     * e, se relevante, na abertura) — mas a análise interna de relevância
+     * (justificativa, métricas, fontes) nunca.
+     */
+    public function test_nome_edificio_sem_relevancia_nao_vai_a_ia_e_a_analise_nunca(): void
     {
         Http::fake(['api.anthropic.com/*' => Http::response($this->respostaIaDescricao($this->descricaoValida(false, false)), 200)]);
 
@@ -491,8 +424,15 @@ class GeracaoTituloDescricaoTest extends TestCase
 
         $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao");
 
+        $imovelStaging->refresh();
+        $this->assertSame(ImovelStaging::RELEVANCIA_NAO_VERIFICADO, $imovelStaging->condominio_relevancia_status);
         Http::assertSent(function ($request) {
-            return ! str_contains(json_encode($request->data()), 'Edifício Segredo Absoluto');
+            $contexto = json_decode((string) ($request->data()['messages'][0]['content'] ?? ''), true);
+
+            return ($contexto['condominio'] ?? null) === ['nome' => null, 'nome_na_abertura' => false]
+                && ! str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), 'Segredo Absoluto')
+                && ! str_contains(json_encode($request->data()), 'condominio_relevancia')
+                && ! str_contains(json_encode($request->data(), JSON_UNESCAPED_UNICODE), 'Pesquisa não executada');
         });
     }
 
@@ -534,7 +474,7 @@ class GeracaoTituloDescricaoTest extends TestCase
         $response->assertStatus(200);
         Http::assertNothingSent();
         $fresh = $imovelStaging->fresh();
-        $this->assertSame('Apartamento 78 m², 2 quartos, venda Vila Mariana', $fresh->titulo_site);
+        $this->assertSame('Apartamento 78 m², 2 quartos, venda na Vila Mariana', $fresh->titulo_site);
         $this->assertNull($fresh->descricao_gerada);
         $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
     }
@@ -561,18 +501,13 @@ class GeracaoTituloDescricaoTest extends TestCase
             ]);
     }
 
-    public function test_timeout_de_conexao_e_seguido_de_sucesso_na_tentativa_interna_seguinte(): void
+    public function test_timeout_de_conexao_marca_erro_sem_nova_chamada(): void
     {
-        $descricaoBoa = $this->descricaoValida(false, false);
         $tentativas = 0;
 
-        Http::fake(function () use (&$tentativas, $descricaoBoa) {
+        Http::fake(function () use (&$tentativas) {
             $tentativas++;
-            if ($tentativas === 1) {
-                throw new ConnectionException('Connection timed out');
-            }
-
-            return Http::response($this->respostaIaDescricao($descricaoBoa), 200);
+            throw new ConnectionException('Connection timed out');
         });
 
         $imovelStaging = $this->criarRascunho();
@@ -581,12 +516,12 @@ class GeracaoTituloDescricaoTest extends TestCase
             ->assertStatus(200);
 
         $fresh = $imovelStaging->fresh();
-        $this->assertSame(ImovelStaging::DESCRICAO_CONCLUIDA, $fresh->descricao_geracao_status);
-        $this->assertNotNull($fresh->descricao_gerada);
-        $this->assertSame(2, $tentativas);
+        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
+        $this->assertNull($fresh->descricao_gerada);
+        $this->assertSame(1, $tentativas, 'uma única chamada automática por geração');
     }
 
-    public function test_tres_falhas_de_conexao_consecutivas_esgotam_as_tentativas_e_marcam_erro_sanitizado(): void
+    public function test_duas_falhas_de_conexao_consecutivas_esgotam_as_chamadas_e_marcam_erro_sanitizado(): void
     {
         $tentativas = 0;
 
@@ -605,32 +540,34 @@ class GeracaoTituloDescricaoTest extends TestCase
         $this->assertNull($fresh->descricao_gerada);
         $this->assertNotNull($fresh->descricao_geracao_erro);
         $this->assertStringNotContainsString('Connection timed out', $fresh->descricao_geracao_erro);
-        $this->assertSame(3, $tentativas);
+        $this->assertSame(GeracaoTituloDescricaoService::MAX_CHAMADAS_IA, $tentativas);
     }
 
-    public function test_resposta_sem_tool_use_e_seguida_de_sucesso_na_tentativa_interna_seguinte(): void
+    public static function respostasSemDescricao(): array
     {
-        $descricaoBoa = $this->descricaoValida(false, false);
+        return [
+            'sem a ferramenta' => [['content' => [['type' => 'text', 'text' => 'não posso ajudar com isso']]]],
+            'descrição vazia' => [['content' => [['type' => 'tool_use', 'input' => ['descricao' => '   ']]]]],
+        ];
+    }
+
+    #[DataProvider('respostasSemDescricao')]
+    public function test_resposta_sem_descricao_aproveitavel_marca_erro_sem_nova_chamada(array $resposta): void
+    {
         $tentativas = 0;
-
-        Http::fake(function () use (&$tentativas, $descricaoBoa) {
+        Http::fake(function () use (&$tentativas, $resposta) {
             $tentativas++;
-            if ($tentativas === 1) {
-                return Http::response(['content' => [['type' => 'text', 'text' => 'não posso ajudar com isso']]], 200);
-            }
 
-            return Http::response($this->respostaIaDescricao($descricaoBoa), 200);
+            return Http::response($resposta, 200);
         });
 
         $imovelStaging = $this->criarRascunho();
-
-        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")
-            ->assertStatus(200);
+        $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/gerar-titulo-descricao")->assertStatus(200);
 
         $fresh = $imovelStaging->fresh();
-        $this->assertSame(ImovelStaging::DESCRICAO_CONCLUIDA, $fresh->descricao_geracao_status);
-        $this->assertNotNull($fresh->descricao_gerada);
-        $this->assertSame(2, $tentativas);
+        $this->assertSame(ImovelStaging::DESCRICAO_ERRO, $fresh->descricao_geracao_status);
+        $this->assertNull($fresh->descricao_gerada);
+        $this->assertSame(1, $tentativas);
     }
 
     public function test_403_da_anthropic_e_erro_definitivo_e_nunca_e_repetido(): void

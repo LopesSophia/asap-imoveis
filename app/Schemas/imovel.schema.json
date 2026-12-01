@@ -90,7 +90,12 @@
     },
     "mobiliado": {
       "type": ["boolean", "null"],
-      "description": "Espelha o toggle 'Imóvel está Mobiliado?' do Prontos."
+      "description": "Espelha o toggle 'Imóvel está Mobiliado?' do Prontos. LEGADO: derivado de condicao_mobilia (true só para 'mobiliado')."
+    },
+    "condicao_mobilia": {
+      "type": ["string", "null"],
+      "enum": ["mobiliado", "semimobiliado", "sem_mobilia", null],
+      "description": "Condição canônica da mobília. null = desconhecida (revisão humana)."
     },
     "chaves": {
       "type": ["string", "null"],
@@ -98,8 +103,20 @@
     },
     "nome_edificio": {
       "type": ["string", "null"],
-      "description": "Nome do prédio/condomínio, se mencionado pelo corretor. Uso exclusivamente auxiliar para a busca automática do ano de construção — nunca aparece no título (regra do script oficial: nunca colocar nome do condomínio) nem precisa aparecer na descrição final."
+      "minLength": 2,
+      "maxLength": 120,
+      "description": "Edifício/Condomínio: nome próprio informado ou confirmado pelo corretor (nunca extraído só das fotos; separado do valor da taxa, que fica em \"condominio\"). Nunca entra no título. Na descrição, só aparece no primeiro parágrafo quando a análise interna de relevância (condominio_relevancia_status) for \"relevante\"; pode aparecer na seção CONDOMÍNIO."
     },
+    "condominio_relevancia_status": {
+      "type": ["string", "null"],
+      "enum": ["pendente", "relevante", "nao_relevante", "nao_verificado", null],
+      "description": "Análise INTERNA de relevância do edifício/condomínio (nunca publicada). null = sem nome; pendente = ainda não verificado para o nome+endereço atual; nao_verificado = pesquisa não pôde ser feita (não significa irrelevante)."
+    },
+    "condominio_relevancia_justificativa": { "type": ["string", "null"] },
+    "condominio_relevancia_metricas": { "type": ["object", "null"] },
+    "condominio_relevancia_fontes": { "type": ["array", "null"] },
+    "condominio_relevancia_verificado_em": { "type": ["string", "null"], "format": "date-time" },
+    "condominio_relevancia_chave": { "type": ["string", "null"] },
     "diferenciais": {
       "type": "array",
       "description": "Lista fechada — espelha as checkboxes de 'Características' do Prontos. A extração deve mapear a fala/foto para esta lista, nunca inventar um rótulo fora dela; qualquer diferencial mencionado que não bata com a lista vai para diferenciais_outros ou observacoes_corretor.",
@@ -140,7 +157,7 @@
     "descricao_gerada": {
       "type": ["string", "null"],
       "minLength": 300,
-      "description": "Preenchido na etapa de pós-processamento (script oficial). 300 é o piso técnico exigido pelo Prontos para publicar; a meta de qualidade do projeto é 3.000 caracteres na descrição completa (todas as seções do script somadas)."
+      "description": "Preenchido na etapa de pós-processamento (script oficial). 300 é o piso técnico exigido pelo Prontos para publicar; a descrição completa gerada pela IA tem de ficar entre 1.800 e 2.500 caracteres (alvo ~2.100), contando espaços e títulos das seções."
     },
     "observacoes_corretor": {
       "type": ["string", "null"],

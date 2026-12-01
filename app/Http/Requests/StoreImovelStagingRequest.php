@@ -7,6 +7,39 @@ use Illuminate\Validation\Validator;
 
 class StoreImovelStagingRequest extends FormRequest
 {
+    public const NOME_EDIFICIO_MAXIMO = 120;
+
+    /** Começa por letra ou número; letras, números, espaço e pontuação de nome próprio. */
+    public const PADRAO_NOME_EDIFICIO = "/^[\p{L}\p{N}][\p{L}\p{N}\s.,'’&\/()ºª°-]*$/u";
+
+    /** Valor monetário, URL, e-mail ou só números/pontuação não são nome de condomínio. */
+    public const PADRAO_NOME_EDIFICIO_PROIBIDO = '/R\$|https?:|www\.|@|^[\d\s.,\/-]+$/iu';
+
+    /**
+     * Normaliza espaços do nome do edifício/condomínio antes de validar
+     * (texto vazio vira null).
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('nome_edificio') && is_string($this->input('nome_edificio'))) {
+            $nome = trim((string) preg_replace('/\s+/u', ' ', $this->input('nome_edificio')));
+            $this->merge(['nome_edificio' => $nome === '' ? null : $nome]);
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'nome_edificio.min' => 'O nome do edifício/condomínio deve ter pelo menos 2 caracteres.',
+            'nome_edificio.max' => 'O nome do edifício/condomínio deve ter no máximo '.self::NOME_EDIFICIO_MAXIMO.' caracteres.',
+            'nome_edificio.regex' => 'O nome do edifício/condomínio contém caracteres inválidos.',
+            'nome_edificio.not_regex' => 'Informe o nome do edifício/condomínio (não o valor da taxa, link ou e-mail).',
+        ];
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -23,8 +56,9 @@ class StoreImovelStagingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // TODO: remover quando a autenticação por corretor estiver disponível (depende da TI).
-            'corretor_id' => ['required', 'integer', 'exists:users,id'],
+            // corretor_id NÃO vem do cliente: o servidor usa o corretor da sessão
+            // (store) e nunca troca o dono de um rascunho (update). Um corretor_id
+            // enviado por página antiga é simplesmente ignorado.
 
             'tipo_imovel' => ['required', 'in:apartamento,casa,terreno,comercial,cobertura'],
             'negociacao' => ['nullable', 'in:venda,locacao,venda_e_locacao'],
@@ -38,6 +72,8 @@ class StoreImovelStagingRequest extends FormRequest
             'cep' => ['nullable', 'string'],
             'estado' => ['nullable', 'string', 'size:2'],
             'complemento' => ['nullable', 'string'],
+            // Texto original do campo "Endereço completo do imóvel" (conferência).
+            'endereco_informado' => ['nullable', 'string', 'max:500'],
             'metragem' => ['nullable', 'numeric'],
             'area_total' => ['nullable', 'numeric'],
 
@@ -59,8 +95,17 @@ class StoreImovelStagingRequest extends FormRequest
             'em_condominio' => ['nullable', 'boolean'],
             'reformado' => ['nullable', 'boolean'],
             'estado_conservacao' => ['nullable', 'in:novo,reformado,usado,a_reformar'],
+            // Condição canônica (Mobiliado / Semimobiliado / Sem mobília);
+            // "mobiliado" (booleano) só é aceito de clientes antigos.
+            'condicao_mobilia' => ['nullable', 'in:mobiliado,semimobiliado,sem_mobilia'],
             'mobiliado' => ['nullable', 'boolean'],
-            'nome_edificio' => ['nullable', 'string'],
+            // Edifício/Condomínio: nome próprio digitado ou confirmado pelo
+            // corretor — nunca valor monetário (taxa fica em "condominio").
+            'nome_edificio' => [
+                'nullable', 'string', 'min:2', 'max:'.self::NOME_EDIFICIO_MAXIMO,
+                'regex:'.self::PADRAO_NOME_EDIFICIO,
+                'not_regex:'.self::PADRAO_NOME_EDIFICIO_PROIBIDO,
+            ],
 
             'data_confirmacao_proprietario' => ['nullable', 'date'],
             'condominio_situacao' => ['nullable', 'in:valor_informado,isento,sob_consulta'],

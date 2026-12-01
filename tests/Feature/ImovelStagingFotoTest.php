@@ -274,13 +274,13 @@ class ImovelStagingFotoTest extends TestCase
         $fotoId = $upload['fotos'][0]['id'];
         $caminho = $upload['fotos'][0]['caminho'];
 
-        Storage::disk('public')->assertExists($caminho);
+        Storage::disk('local')->assertExists($caminho);
 
         $response = $this->deleteJson("/api/imoveis-staging/{$imovelStaging->id}/fotos/{$fotoId}");
 
         $response->assertStatus(200)->assertJsonFragment(['total_fotos' => 0]);
 
         $this->assertDatabaseCount('imovel_staging_fotos', 0);
-        Storage::disk('public')->assertMissing($caminho);
+        Storage::disk('local')->assertMissing($caminho);
     }
 }

@@ -21,23 +21,27 @@ class ValidadorQualidadeAnuncioService
 {
     private const PONTOS_POR_ALERTA = 5;
 
+    /** @var array<int, array<string, mixed>> */
+    private array $fatosCache = [];
+
     private const PONTOS_POR_BLOQUEIO = 15;
 
     private const DESCRICAO_MINIMO_TECNICO = 300;
-
-    private const DESCRICAO_META_QUALIDADE = 3000;
 
     /**
      * @return array{pontuacao: int, aprovado: bool, bloqueios: array<int, array{categoria: string, mensagem: string, campo: string}>, alertas: array<int, array{categoria: string, mensagem: string, campo: string}>, sugestoes: array<int, array{categoria: string, mensagem: string, campo: string}>}
      */
     public function validar(ImovelStaging $imovel): array
     {
+        $this->fatosCache = [];
+
         $bloqueios = [
             ...$this->validarIdentificacao($imovel),
             ...$this->validarValoresBloqueios($imovel),
             ...$this->validarLocalizacaoBloqueios($imovel),
             ...$this->validarDescricaoBloqueios($imovel),
             ...$this->validarFotografiasBloqueios($imovel),
+            ...$this->validarContradicoesBloqueios($imovel),
         ];
 
         $confirmadas = $imovel->pendencias_confirmadas ?? [];
@@ -50,10 +54,12 @@ class ValidadorQualidadeAnuncioService
             ...$this->validarDescricaoAlertas($imovel),
             ...$this->validarFotografiasAlertas($imovel),
             ...$this->validarConsistenciaAlertas($imovel),
+            ...$this->validarContradicoesAlertas($imovel),
         ], $confirmadas);
 
         $sugestoes = $this->filtrarConfirmadas([
             ...$this->validarLocalizacaoSugestoes($imovel),
+            ...$this->validarEntornoSugestoes($imovel),
             ...$this->validarFotografiasSugestoes($imovel),
             ...$this->validarConsistenciaSugestoes($imovel),
         ], $confirmadas);
@@ -254,27 +260,115 @@ class ValidadorQualidadeAnuncioService
                 'Descrição abaixo do mínimo técnico do Prontos ('.self::DESCRICAO_MINIMO_TECNICO.' caracteres).',
                 'descricao_gerada'
             );
+        } else {
+            foreach ($this->violacoesEditoriais($imovel, criticas: true) as $mensagem) {
+                $itens[] = $this->item('Descrição', $mensagem, 'descricao_gerada');
+            }
         }
 
         return $itens;
     }
 
+    /**
+     * Sem meta de 3.000 caracteres (revogada): o que vira alerta são as
+     * violações editoriais NÃO críticas do texto atual (gerado ou editado
+     * pelo corretor) — abertura fora de 220–400 ou abaixo da faixa ideal
+     * de 280, redundância, termo sem fonte, CTA longo etc. Abaixo do mínimo
+     * técnico só existe o bloqueio.
+     */
     private function validarDescricaoAlertas(ImovelStaging $imovel): array
     {
-        if ($imovel->descricao_gerada === null) {
+        return array_map(
+            fn (string $mensagem) => $this->item('Descrição', $mensagem, 'descricao_gerada'),
+            $this->violacoesEditoriais($imovel, criticas: false)
+        );
+    }
+
+    /**
+     * @return string[]
+     */
+    private function violacoesEditoriais(ImovelStaging $imovel, bool $criticas): array
+    {
+        $descricao = (string) $imovel->descricao_gerada;
+        if ($imovel->descricao_gerada === null || mb_strlen($descricao) < self::DESCRICAO_MINIMO_TECNICO) {
             return [];
         }
 
-        $tamanho = mb_strlen($imovel->descricao_gerada);
-        if ($tamanho < self::DESCRICAO_MINIMO_TECNICO || $tamanho >= self::DESCRICAO_META_QUALIDADE) {
+        $violacoes = $this->validadorDescricao()->validar($imovel, $descricao, $this->fatos($imovel));
+
+        // Avisos editoriais (não bloqueantes) ficam identificados como tal:
+        // são registro interno de qualidade, nunca motivo para descartar
+        // ou esvaziar a descrição.
+        return array_values(array_unique(array_map(
+            fn (array $v) => ($v['bloqueante'] ? 'Descrição: ' : 'Descrição (aviso editorial): ').$v['mensagem'].'.',
+            array_filter($violacoes, fn (array $v) => $v['critica'] === $criticas)
+        )));
+    }
+
+    // ------------------------------------------------------------------
+    // Contradições entre fontes de dados (bloqueio + alerta) — detectadas
+    // pela consolidação; nunca explicadas no anúncio, só aqui.
+    // ------------------------------------------------------------------
+
+    private function validarContradicoesBloqueios(ImovelStaging $imovel): array
+    {
+        return $this->itensContradicao($imovel, bloqueante: true);
+    }
+
+    private function validarContradicoesAlertas(ImovelStaging $imovel): array
+    {
+        return $this->itensContradicao($imovel, bloqueante: false);
+    }
+
+    private function itensContradicao(ImovelStaging $imovel, bool $bloqueante): array
+    {
+        $itens = [];
+        foreach ($this->fatos($imovel)['contradicoes'] as $contradicao) {
+            if ($contradicao['bloqueante'] === $bloqueante) {
+                $itens[] = $this->item('Consistência geral', $contradicao['mensagem'], $contradicao['campo']);
+            }
+        }
+
+        return $itens;
+    }
+
+    // ------------------------------------------------------------------
+    // Entorno (sugestão) — categoria sem dado nunca vira texto público;
+    // fica só como pendência interna, com "Pesquisar novamente" na tela.
+    // ------------------------------------------------------------------
+
+    private function validarEntornoSugestoes(ImovelStaging $imovel): array
+    {
+        $status = ConsolidacaoFatosImovelService::statusEntorno($imovel->localizacao);
+        if (! $status['pesquisado']) {
             return [];
         }
 
-        return [$this->item(
-            'Descrição',
-            'Descrição abaixo da meta de qualidade de '.self::DESCRICAO_META_QUALIDADE.' caracteres.',
-            'descricao_gerada'
-        )];
+        $itens = [];
+        foreach ($status['categorias'] as $categoria) {
+            if (! $categoria['tem_dados']) {
+                $itens[] = $this->item(
+                    'Localização',
+                    "Pesquisa de entorno sem resultados para {$categoria['rotulo']} — a seção fica fora da descrição. Use \"Pesquisar novamente\" na revisão final.",
+                    'localizacao'
+                );
+            }
+        }
+
+        return $itens;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function fatos(ImovelStaging $imovel): array
+    {
+        return $this->fatosCache[spl_object_id($imovel)] ??= app(ConsolidacaoFatosImovelService::class)->consolidar($imovel);
+    }
+
+    private function validadorDescricao(): ValidadorDescricaoService
+    {
+        return app(ValidadorDescricaoService::class);
     }
 
     // ------------------------------------------------------------------

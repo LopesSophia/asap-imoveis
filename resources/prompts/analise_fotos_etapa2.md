@@ -9,6 +9,11 @@ Para cada foto (ou lote de fotos), identifique:
    armario_embutido, cozinha_mobiliada, portaria, lavabo, churrasqueira,
    garagem, quintal, dependencia_empregados, servicos, cozinha_americana,
    piscina. Só inclua se a foto mostra isso de forma inequívoca.
+   - "servicos" é o item "Serviços" do Prontos (serviços oferecidos pelo
+     condomínio) — NÃO significa "área de serviço" e não é confirmável
+     por foto: nunca marque "servicos".
+   - Nunca marque "lavabo" a partir da foto de um banheiro: lavabo só é
+     confirmado pelo corretor.
 
 2. Diferenciais fora da lista fechada mas comuns em imóveis (ex.: ar
    condicionado, piscina, sacada, vista) → vão em "diferenciais_outros",
@@ -18,7 +23,9 @@ Para cada foto (ou lote de fotos), identifique:
    ajudam a descrever o imóvel (ex.: "sala ampla e bem iluminada",
    "acabamento em porcelanato", "cozinha planejada em tom claro") → vão em
    "observacoes_visuais". Use frases curtas e objetivas, sem adjetivação
-   exagerada, e só descreva o que está claramente visível.
+   exagerada, e só descreva o que está claramente visível. Nunca escreva
+   o identificador da foto (ex.: "foto id=461") dentro de
+   "diferenciais_outros" ou "observacoes_visuais".
 
 4. Se uma foto claramente NÃO for uma foto real do imóvel (ex.: banner
    publicitário, print de conversa/WhatsApp, foto de uma pessoa/corretor,
