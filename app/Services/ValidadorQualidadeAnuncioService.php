@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Http\Controllers\ImovelStagingController;
 use App\Models\ImovelStaging;
 
 /**
@@ -377,18 +376,24 @@ class ValidadorQualidadeAnuncioService
 
     private function validarFotografiasBloqueios(ImovelStaging $imovel): array
     {
-        $total = $imovel->fotos()->count();
-        if ($total >= ImovelStagingController::MINIMO_FOTOS) {
-            return [];
+        // Mínimo por tipo de imóvel, contando só fotos prontas para o
+        // Prontos; cada foto fora do padrão aparece com o ajuste necessário.
+        $revisao = app(RevisaoFotosService::class)->resumo($imovel);
+
+        $itens = [];
+        if ($revisao['faltam'] > 0) {
+            $itens[] = $this->item(
+                'Fotografias',
+                "Faltam {$revisao['faltam']} fotos para completar o mínimo de {$revisao['minimo']} (você tem {$revisao['prontas']}).",
+                'fotos'
+            );
         }
 
-        $faltam = ImovelStagingController::MINIMO_FOTOS - $total;
+        foreach ($revisao['fora_do_padrao'] as $foto) {
+            $itens[] = $this->item('Fotografias', $foto['mensagem'], 'fotos');
+        }
 
-        return [$this->item(
-            'Fotografias',
-            "Faltam {$faltam} fotos para completar o mínimo de ".ImovelStagingController::MINIMO_FOTOS." (você tem {$total}).",
-            'fotos'
-        )];
+        return $itens;
     }
 
     private function validarFotografiasAlertas(ImovelStaging $imovel): array

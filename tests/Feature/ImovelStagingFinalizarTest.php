@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\CriaFotosDeEntrega;
 use Tests\TestCase;
 
 /**
@@ -19,6 +20,8 @@ use Tests\TestCase;
  */
 class ImovelStagingFinalizarTest extends TestCase
 {
+    use CriaFotosDeEntrega;
+
     /** Descrição neutra dentro da faixa obrigatória (1.800–2.500), que impede concluir. */
     private const DESCRICAO_VALIDA = 'Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços. Imóvel bem localizado, com ambientes agradáveis e boa circulação entre os espaços.';
 
@@ -36,7 +39,7 @@ class ImovelStagingFinalizarTest extends TestCase
 
         for ($i = 0; $i < $quantidadeFotos; $i++) {
             $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/fotos", [
-                'fotos' => [UploadedFile::fake()->image("foto{$i}.jpg")],
+                'fotos' => [$this->fotoDeEntrega("foto{$i}.jpg")],
             ]);
         }
 

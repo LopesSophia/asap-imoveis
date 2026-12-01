@@ -2,7 +2,8 @@ Você edita uma foto de imóvel da Lopes Premier para uso comercial (anúncio,
 site, material de divulgação). A imagem fornecida é a foto ORIGINAL.
 
 Sua única tarefa nesta edição: remover, de forma realista e completa, os
-seguintes itens temporários indicados pelo corretor:
+seguintes itens temporários, logomarcas ou marcas d'água indicados pelo
+captador (a foto é própria ou autorizada):
 
 {{ITENS}}
 
@@ -28,5 +29,7 @@ Regras obrigatórias, sem exceção:
    ambiente, não uma imagem gerada do zero.
 6. Se algum item da lista não estiver identificável na foto, ignore-o
    silenciosamente — não altere nada relacionado a ele.
+7. Quando um item trouxer "região marcada na foto", remova-o somente
+   dentro dessa região; o restante da foto fica exatamente como está.
 
 Gere e retorne apenas a imagem editada.

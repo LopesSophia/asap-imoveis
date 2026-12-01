@@ -16,9 +16,11 @@ use App\Services\ConsolidacaoFatosImovelService;
 use App\Services\EnderecoValidator;
 use App\Services\EnriquecimentoLocalizacaoService;
 use App\Services\GeracaoTituloDescricaoService;
+use App\Services\RevisaoFotosService;
 use App\Services\ValidadorDescricaoService;
 use App\Services\ValidadorQualidadeAnuncioService;
 use App\Support\ChaveGoogleMaps;
+use App\Support\RegraFotosImovel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -26,10 +28,10 @@ use Throwable;
 
 class ImovelStagingController extends Controller
 {
-    // Público de propósito: ValidadorQualidadeAnuncioService reaproveita
-    // exatamente esta constante para o bloqueio de "Fotografias" — nunca
-    // duplica o número em outro lugar.
-    public const MINIMO_FOTOS = 25;
+    // Mínimo para casa, sobrado, apartamento e cobertura. O mínimo de cada
+    // imóvel vem de RegraFotosImovel (13 para comercial, studio, kitnet e
+    // terreno). Não existe máximo de fotos.
+    public const MINIMO_FOTOS = RegraFotosImovel::MINIMO_RESIDENCIAL;
 
     private const CAMPOS_ENDERECO = ['logradouro', 'numero', 'sem_numero', 'bairro', 'cidade', 'cep', 'estado'];
 
@@ -74,7 +76,7 @@ class ImovelStagingController extends Controller
         return response()->json([
             ...$imovelStaging->toArray(),
             'total_fotos' => $imovelStaging->fotos->count(),
-            'minimo_fotos' => self::MINIMO_FOTOS,
+            'minimo_fotos' => RegraFotosImovel::minimoPara($imovelStaging),
             'revisao_descricao' => $this->revisaoDescricao($imovelStaging),
         ], 200);
     }
@@ -144,6 +146,13 @@ class ImovelStagingController extends Controller
                 $dados['localizacao'] = null;
                 break;
             }
+        }
+
+        // Tipo trocado por um cliente que não envia o subtipo: o subtipo
+        // antigo (ex.: studio de um apartamento que virou casa) é descartado.
+        if (! array_key_exists('subtipo_imovel', $dados)
+            && ! RegraFotosImovel::subtipoCombinaComTipo($dados['tipo_imovel'] ?? $imovelStaging->tipo_imovel, $imovelStaging->subtipo_imovel)) {
+            $dados['subtipo_imovel'] = null;
         }
 
         $imovelStaging->update($dados);
@@ -269,13 +278,15 @@ class ImovelStagingController extends Controller
         AnaliseFotosService $analiseFotosService
     ): JsonResponse {
         $totalFotos = $imovelStaging->fotos()->count();
+        $minimo = RegraFotosImovel::minimoPara($imovelStaging);
 
-        if ($totalFotos < self::MINIMO_FOTOS) {
-            $faltam = self::MINIMO_FOTOS - $totalFotos;
+        if ($totalFotos < $minimo) {
+            $faltam = $minimo - $totalFotos;
 
             return response()->json([
-                'message' => "Faltam {$faltam} fotos para completar o mínimo de ".self::MINIMO_FOTOS." (você tem {$totalFotos}).",
+                'message' => "Faltam {$faltam} fotos para completar o mínimo de {$minimo} (você tem {$totalFotos}).",
                 'total_fotos' => $totalFotos,
+                'minimo_fotos' => $minimo,
             ], 422);
         }
 
@@ -518,14 +529,19 @@ class ImovelStagingController extends Controller
             ], 422);
         }
 
-        $totalFotos = $imovelStaging->fotos()->count();
+        // Mínimo da ENTREGA: conta só fotos prontas para o Prontos (versão
+        // ativa em JPG/PNG com pelo menos 800 × 600 px).
+        $revisaoFotos = app(RevisaoFotosService::class)->resumo($imovelStaging);
 
-        if ($totalFotos < self::MINIMO_FOTOS) {
-            $faltam = self::MINIMO_FOTOS - $totalFotos;
+        if ($revisaoFotos['faltam'] > 0) {
+            $ajuste = count($revisaoFotos['fora_do_padrao']);
 
             return response()->json([
-                'message' => "Faltam {$faltam} fotos para completar o mínimo de ".self::MINIMO_FOTOS." (você tem {$totalFotos}).",
-                'total_fotos' => $totalFotos,
+                'message' => "Faltam {$revisaoFotos['faltam']} fotos para completar o mínimo de {$revisaoFotos['minimo']} (você tem {$revisaoFotos['prontas']})."
+                    .($ajuste > 0 ? " {$ajuste} foto(s) precisam de ajuste." : ''),
+                'total_fotos' => $revisaoFotos['total'],
+                'fotos_prontas' => $revisaoFotos['prontas'],
+                'fora_do_padrao' => $revisaoFotos['fora_do_padrao'],
             ], 422);
         }
 

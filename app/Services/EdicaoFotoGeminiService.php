@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\EdicaoFotoException;
 use App\Support\ArmazenamentoFotos;
+use App\Support\ImagemLocal;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -39,10 +40,30 @@ class EdicaoFotoGeminiService
         $template = file_get_contents(resource_path('prompts/edicao_fotos.md'));
 
         $listaItens = collect($itens)
-            ->map(fn (array $item) => "- {$item['categoria']}: {$item['descricao']}")
+            ->map(fn (array $item) => "- {$item['categoria']}: {$item['descricao']}".$this->descreverRegiao($item['regiao'] ?? null))
             ->implode("\n");
 
         return str_replace('{{ITENS}}', $listaItens, $template);
+    }
+
+    /**
+     * Região marcada pelo captador (frações 0–1 da foto) em texto para o modelo.
+     *
+     * @param  array{x: float, y: float, largura: float, altura: float}|null  $regiao
+     */
+    private function descreverRegiao(?array $regiao): string
+    {
+        if ($regiao === null) {
+            return '';
+        }
+
+        $pct = fn (float $v) => (int) round($v * 100);
+
+        return sprintf(
+            ' (região marcada na foto: de %d%% a %d%% da largura, a partir da esquerda; de %d%% a %d%% da altura, a partir do topo)',
+            $pct($regiao['x']), $pct($regiao['x'] + $regiao['largura']),
+            $pct($regiao['y']), $pct($regiao['y'] + $regiao['altura']),
+        );
     }
 
     /**
@@ -99,6 +120,12 @@ class EdicaoFotoGeminiService
 
         if ($bytesImagem === false || @imagecreatefromstring($bytesImagem) === false) {
             throw new EdicaoFotoException('A API do Gemini retornou um arquivo que não é uma imagem válida.');
+        }
+
+        // O Gemini costuma devolver PNG: a extensão segue o formato real,
+        // para o download e o ZIP não entregarem PNG com nome .jpg.
+        if (ImagemLocal::formatoReal($bytesImagem) === ImagemLocal::FORMATO_PNG) {
+            $caminhoDestino = preg_replace('/\.jpe?g$/i', '.png', $caminhoDestino);
         }
 
         $gravado = ArmazenamentoFotos::gravar($caminhoDestino, $bytesImagem);

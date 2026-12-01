@@ -6,6 +6,7 @@ use App\Http\Controllers\FotoArquivoController;
 use App\Http\Controllers\ImovelStagingController;
 use App\Http\Controllers\ImovelStagingFotoController;
 use App\Http\Controllers\ImovelStagingFotoEdicaoController;
+use App\Http\Controllers\ImovelStagingFotoRevisaoController;
 use App\Http\Controllers\ImovelStagingPacoteController;
 use App\Http\Controllers\ImportarFichaTecnicaController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,15 @@ Route::middleware(['acesso.autorizado', 'dono.rascunho'])->group(function () {
 
     Route::post('/imoveis-staging/{imovelStaging}/fotos', [ImovelStagingFotoController::class, 'store']);
     Route::delete('/imoveis-staging/{imovelStaging}/fotos/{foto}', [ImovelStagingFotoController::class, 'destroy']);
+
+    // Revisão para a entrega (mínimo por tipo, fora do padrão, duplicadas) e recorte local, sem IA.
+    Route::get('/imoveis-staging/{imovelStaging}/fotos-revisao', [ImovelStagingFotoRevisaoController::class, 'show']);
+    Route::post('/imoveis-staging/{imovelStaging}/fotos-revisao/ignorar-duplicidade', [ImovelStagingFotoRevisaoController::class, 'ignorarDuplicidade']);
+    Route::get('/imoveis-staging/{imovelStaging}/fotos/{foto}/recorte', [ImovelStagingFotoRevisaoController::class, 'recorte']);
+    Route::post('/imoveis-staging/{imovelStaging}/fotos/{foto}/recorte', [ImovelStagingFotoRevisaoController::class, 'cortar']);
+    Route::delete('/imoveis-staging/{imovelStaging}/fotos/{foto}/recorte', [ImovelStagingFotoRevisaoController::class, 'desfazerRecorte']);
+    Route::post('/imoveis-staging/{imovelStaging}/fotos/{foto}/substituir', [ImovelStagingFotoRevisaoController::class, 'substituir']);
+    Route::get('/imoveis-staging/{imovelStaging}/fotos/{foto}/download', [ImovelStagingFotoRevisaoController::class, 'download'])->whereNumber(['imovelStaging', 'foto']);
 
     Route::get('/imoveis-staging/{imovelStaging}/fotos/{foto}/itens-removiveis', [ImovelStagingFotoEdicaoController::class, 'itensRemoviveis']);
     Route::get('/imoveis-staging/{imovelStaging}/fotos/{foto}/edicoes', [ImovelStagingFotoEdicaoController::class, 'index']);

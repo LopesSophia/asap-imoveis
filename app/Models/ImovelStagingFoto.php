@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Support\ArmazenamentoFotos;
+use App\Support\MetadadosFoto;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['imovel_staging_id', 'caminho', 'ordem', 'itens_removiveis_sugeridos', 'edicao_ativa_id'])]
+#[Fillable(['imovel_staging_id', 'caminho', 'ordem', 'itens_removiveis_sugeridos', 'edicao_ativa_id', 'hash_arquivo', 'hash_visual', 'formato', 'largura', 'altura'])]
 class ImovelStagingFoto extends Model
 {
     protected $appends = ['url', 'url_original'];
@@ -121,5 +122,32 @@ class ImovelStagingFoto extends Model
         }
 
         return $this->caminho;
+    }
+
+    /**
+     * Assinaturas, formato e dimensões da versão ATIVA (a que vai para o
+     * Prontos). Null quando o arquivo não existe.
+     *
+     * @return array{hash_arquivo: string, hash_visual: ?string, formato: ?string, largura: ?int, altura: ?int}|null
+     */
+    public function metadadosAtivos(): ?array
+    {
+        $linha = $this->edicao_ativa_id !== null && $this->edicaoAtiva?->caminho_arquivo_editado
+            ? $this->edicaoAtiva
+            : $this;
+
+        $caminho = $linha === $this ? $this->caminho : $linha->caminho_arquivo_editado;
+
+        if (! MetadadosFoto::garantir($linha, $caminho)) {
+            return null;
+        }
+
+        return $linha->only(['hash_arquivo', 'hash_visual', 'formato', 'largura', 'altura']);
+    }
+
+    /** Motivo pelo qual a versão ativa não pode ir para o Prontos (null = pronta). */
+    public function problemaEntrega(): ?string
+    {
+        return MetadadosFoto::problemaEntrega($this->metadadosAtivos());
     }
 }

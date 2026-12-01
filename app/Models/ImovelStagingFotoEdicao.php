@@ -21,12 +21,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'concluida_em',
     'decidido_por_user_id',
     'decidida_em',
+    'tipo',
+    'caminho_base',
+    'recorte',
+    'edicao_anterior_id',
+    'hash_arquivo',
+    'hash_visual',
+    'formato',
+    'largura',
+    'altura',
 ])]
 class ImovelStagingFotoEdicao extends Model
 {
     protected $table = 'imovel_staging_foto_edicoes';
 
     protected $appends = ['url'];
+
+    /** Remoção de objeto pelo Gemini: só vale depois da aprovação do captador. */
+    public const TIPO_REMOCAO = 'remocao';
+
+    /** Recorte local (sem IA): aplicado na hora, pode ser reajustado ou desfeito. */
+    public const TIPO_RECORTE = 'recorte';
 
     public const PENDENTE = 'pendente';
 
@@ -71,6 +86,7 @@ class ImovelStagingFotoEdicao extends Model
     {
         return [
             'itens_solicitados' => 'array',
+            'recorte' => 'array',
             'iniciada_em' => 'datetime',
             'concluida_em' => 'datetime',
             'decidida_em' => 'datetime',

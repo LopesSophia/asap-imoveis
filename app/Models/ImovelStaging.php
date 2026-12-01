@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 #[Fillable([
     'corretor_id',
     'tipo_imovel',
+    'subtipo_imovel',
+    'duplicidades_ignoradas',
     'negociacao',
     'utilizacao',
     'bairro',
@@ -282,6 +284,7 @@ class ImovelStaging extends Model
             'reformado' => 'boolean',
             'mobiliado' => 'boolean',
             'iptu_isento' => 'boolean',
+            'duplicidades_ignoradas' => 'array',
             'data_confirmacao_proprietario' => 'date',
             'pontuacao_qualidade' => 'integer',
             'data_ultima_validacao' => 'datetime',

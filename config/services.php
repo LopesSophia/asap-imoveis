@@ -50,6 +50,9 @@ return [
         'limite_tentativas_por_foto' => env('GEMINI_LIMITE_TENTATIVAS_POR_FOTO', 2),
         'limite_tentativas_por_imovel' => env('GEMINI_LIMITE_TENTATIVAS_POR_IMOVEL', 10),
         'limite_chamadas_mensal' => env('GEMINI_LIMITE_CHAMADAS_MENSAL', 200),
+        // Texto mostrado ao captador antes de cada remoção de objeto
+        // (gemini-2.5-flash-image: ~1.290 tokens de saída por imagem).
+        'custo_estimado_por_edicao' => env('GEMINI_CUSTO_ESTIMADO_POR_EDICAO', 'cerca de US$ 0,04'),
     ],
 
     'google_maps' => [

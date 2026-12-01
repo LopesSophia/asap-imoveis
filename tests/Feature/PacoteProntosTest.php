@@ -10,10 +10,13 @@ use App\Services\PacoteProntosService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CriaFotosDeEntrega;
 use Tests\TestCase;
 
 class PacoteProntosTest extends TestCase
 {
+    use CriaFotosDeEntrega;
+
     use RefreshDatabase;
 
     private function criarRascunhoComFotos(int $quantidade, array $atributos = []): ImovelStaging
@@ -28,7 +31,7 @@ class PacoteProntosTest extends TestCase
 
         for ($i = 0; $i < $quantidade; $i++) {
             $this->postJson("/api/imoveis-staging/{$imovelStaging->id}/fotos", [
-                'fotos' => [UploadedFile::fake()->image("foto{$i}.jpg")],
+                'fotos' => [$this->fotoDeEntrega("foto{$i}.jpg")],
             ]);
         }
 
@@ -37,6 +40,10 @@ class PacoteProntosTest extends TestCase
 
     private function criarEdicao(ImovelStagingFoto $foto, string $status, ?string $caminhoEditado = null): ImovelStagingFotoEdicao
     {
+        if ($caminhoEditado !== null) {
+            $this->gravarFotoDeEntrega($caminhoEditado);
+        }
+
         return $foto->edicoes()->create([
             'itens_solicitados' => [['categoria' => 'pessoa', 'descricao' => 'pessoa de teste']],
             'prompt_enviado' => 'prompt de teste',

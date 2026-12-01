@@ -881,6 +881,80 @@
             header.topo.topo-admin .topo-acoes .link-topo,
             header.topo.topo-admin .topo-acoes .btn-sair { width: 100%; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; }
         }
+
+        /* ============ Fotos: entrega, duplicadas, recorte e marcação ============ */
+        .resumo-fotos { font-size: 13px; margin: 6px 0; color: var(--texto-suave); }
+        .resumo-fotos.resumo-ok { color: var(--sucesso); }
+        .resumo-fotos.resumo-baixo { color: var(--vazio-borda); font-weight: 600; }
+        .lista-ajuste { margin: 6px 0; }
+        .lista-ajuste:empty { display: none; }
+        .lista-ajuste p { font-size: 12px; color: var(--erro); margin: 2px 0; }
+        .grade-fotos .thumb .selo-estado {
+            position: absolute; top: 4px; left: 4px; font-size: 10px; font-weight: 700;
+            padding: 2px 6px; border-radius: 999px; line-height: 1.4; color: #fff;
+        }
+        .grade-fotos .thumb .selo-estado.ajuste { background: var(--erro); }
+        .grade-fotos .thumb .selo-estado.recortada { background: #2e7d32; }
+        .grade-fotos .thumb.fora-do-padrao { border: 2px solid var(--erro); }
+        .grade-fotos .thumb .btn-reajustar {
+            position: absolute; left: 4px; bottom: 4px; font-size: 11px; padding: 2px 8px;
+            width: auto; border-radius: 999px; border: none; background: rgba(0,0,0,.65); color: #fff; cursor: pointer;
+        }
+        .painel-duplicidades { border: 1px solid var(--vazio-borda); background: var(--vazio-fundo); border-radius: 10px; padding: 12px; margin: 10px 0; }
+        .painel-duplicidades[hidden] { display: none; }
+        .painel-duplicidades h4 { margin: 0 0 4px; font-size: 14px; }
+        .painel-duplicidades .dica { font-size: 12px; color: var(--texto-suave); margin: 0 0 8px; }
+        .par-duplicado { background: #fff; border-radius: 8px; padding: 10px; margin-top: 8px; border: 1px solid var(--cinza-borda); }
+        .par-duplicado > p { font-size: 12px; margin: 0 0 8px; }
+        .par-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .par-fotos figure { margin: 0; }
+        .par-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; background: var(--cinza-fundo); }
+        .par-fotos figcaption { font-size: 11px; color: var(--texto-suave); margin: 4px 0; }
+        .par-fotos .acoes-par { display: flex; flex-wrap: wrap; gap: 6px; }
+        .par-fotos .acoes-par button, .par-duplicado .btn-manter { width: auto; font-size: 12px; padding: 6px 10px; }
+        .par-duplicado .btn-manter { margin-top: 8px; }
+        .mensagem-par { font-size: 12px; color: var(--erro); min-height: 0; margin-top: 6px; }
+        .mensagem-par:empty { display: none; }
+
+        .painel-edicao-foto.painel-largo { max-width: 760px; }
+        .seletor-area { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 0; }
+        .seletor-area img { max-width: 100%; max-height: 60vh; display: block; margin: 0 auto; pointer-events: none; -webkit-user-drag: none; }
+        .seletor-caixa {
+            position: absolute; border: 2px solid #fff; outline: 1px solid rgba(0,0,0,.6);
+            box-shadow: 0 0 0 9999px rgba(0,0,0,.45); cursor: move; display: none; box-sizing: border-box;
+        }
+        .seletor-area.marcacao .seletor-caixa { box-shadow: none; border-color: var(--marca); background: rgba(232,30,77,.18); }
+        .seletor-medida { position: absolute; left: 4px; top: 4px; font-size: 11px; line-height: 1.3; background: rgba(0,0,0,.65); color: #fff; padding: 1px 6px; border-radius: 999px; }
+        .seletor-medida:empty { display: none; }
+        .seletor-alca { position: absolute; width: 22px; height: 22px; background: #fff; border: 2px solid var(--marca); border-radius: 50%; box-sizing: border-box; }
+        .seletor-alca[data-canto="nw"] { left: -11px; top: -11px; cursor: nwse-resize; }
+        .seletor-alca[data-canto="ne"] { right: -11px; top: -11px; cursor: nesw-resize; }
+        .seletor-alca[data-canto="sw"] { left: -11px; bottom: -11px; cursor: nesw-resize; }
+        .seletor-alca[data-canto="se"] { right: -11px; bottom: -11px; cursor: nwse-resize; }
+        .resultado-recorte { display: flex; gap: 10px; align-items: center; margin: 8px 0; font-size: 12px; color: var(--texto-suave); }
+        .resultado-recorte img { width: 120px; border-radius: 6px; border: 2px solid #2e7d32; }
+        .aviso-custo { font-size: 12px; background: #fff7e6; border: 1px solid #f0c36d; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+        .marcacao-campos { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 8px; align-items: center; }
+        .marcacao-campos button { width: auto; font-size: 12px; padding: 6px 10px; }
+        .lista-marcacoes { list-style: none; padding: 0; margin: 6px 0; font-size: 12px; }
+        .lista-marcacoes li { display: flex; justify-content: space-between; gap: 6px; padding: 3px 0; border-bottom: 1px dashed var(--cinza-borda); }
+        .lista-marcacoes button { width: auto; font-size: 11px; padding: 2px 8px; }
+        .autorizacao-foto { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; margin: 8px 0; }
+        .autorizacao-foto input { width: auto; margin-top: 2px; }
+        .entrega-fotos { text-align: left; margin: 12px 0; }
+        .lista-download { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+        .lista-download figure { margin: 0; font-size: 11px; }
+        .lista-download img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; }
+        .lista-download a { display: inline-block; margin-top: 3px; color: var(--marca-escura); font-weight: 600; }
+        @media (max-width: 520px) {
+            .par-fotos { grid-template-columns: 1fr 1fr; }
+            .marcacao-campos { grid-template-columns: 1fr; }
+            .seletor-alca { width: 28px; height: 28px; }
+            .seletor-alca[data-canto="nw"] { left: -14px; top: -14px; }
+            .seletor-alca[data-canto="ne"] { right: -14px; top: -14px; }
+            .seletor-alca[data-canto="sw"] { left: -14px; bottom: -14px; }
+            .seletor-alca[data-canto="se"] { right: -14px; bottom: -14px; }
+        }
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">
 </head>
@@ -987,6 +1061,17 @@
                     <option value="cobertura">Cobertura</option>
                 </select>
                 <div class="erro-msg" id="erro-tipo_imovel"></div>
+            </div>
+
+            {{-- Subtipo: refina o tipo e define o mínimo de fotos (13 para
+                 sala/salão comercial, galpão, studio e kitnet; 25 para casa,
+                 sobrado e apartamento). Opções conforme o tipo. --}}
+            <div class="campo" id="campo-subtipo_imovel" hidden>
+                <label for="subtipo_imovel">Subtipo</label>
+                <select id="subtipo_imovel" data-field>
+                    <option value="">— nenhum —</option>
+                </select>
+                <div class="erro-msg" id="erro-subtipo_imovel"></div>
             </div>
 
             <div class="campo">
@@ -1212,11 +1297,23 @@
              finaliza o cadastro, só mescla e persiste o resultado. --}}
         <section id="screen-fotos" class="screen">
             <div class="campo">
-                <label>Fotos do imóvel (mínimo 25)</label>
+                <label for="input-fotos" id="rotulo-fotos">Fotos do imóvel (mínimo 25, sem limite máximo)</label>
                 <input type="file" id="input-fotos" accept="image/jpeg,image/png" multiple>
                 <div class="aviso-sem-fotos" id="aviso-sem-fotos" role="status"></div>
                 <div class="status-fotos" id="status-fotos"></div>
                 <div class="aviso-fotos" id="aviso-fotos"></div>
+                <div class="resumo-fotos" id="resumo-fotos" role="status" aria-live="polite"></div>
+                <div class="lista-ajuste" id="lista-fora-do-padrao"></div>
+
+                {{-- Possíveis duplicadas (assinatura do arquivo / assinatura
+                     visual, sem IA): só recomendação — o captador decide. --}}
+                <div class="painel-duplicidades" id="painel-duplicidades" hidden>
+                    <h4>Possíveis fotos duplicadas</h4>
+                    <p class="dica" id="dica-duplicidades"></p>
+                    <div id="lista-duplicidades"></div>
+                </div>
+                <input type="file" id="input-substituir-foto" accept="image/jpeg,image/png" hidden>
+
                 <div class="grade-fotos" id="grade-fotos-upload"></div>
             </div>
 
@@ -1336,18 +1433,64 @@
                     </div>
                 </div>
 
-                <div class="campo">
+                <div class="campo" id="campo-sugestoes-edicao">
                     <label>Itens a remover (sugeridos pela análise)</label>
                     <div class="selecao-itens-edicao" id="selecao-itens-edicao"></div>
                 </div>
 
+                {{-- Marcação do captador: objeto temporário, logomarca ou
+                     marca d'água (nunca defeitos ou partes do imóvel). --}}
+                <div class="campo">
+                    <label>Marcar na foto o que remover</label>
+                    <p class="dica" style="font-size:12px;color:var(--texto-suave);margin:0 0 6px">Arraste sobre a foto (mouse ou dedo) para marcar o item. Só objetos temporários, logomarcas ou marcas d'água — as condições reais do imóvel são preservadas.</p>
+                    <div class="seletor-area marcacao" id="area-marcacao">
+                        <img id="img-marcacao" alt="Foto para marcar o item a remover">
+                    </div>
+                    <div class="marcacao-campos">
+                        <select id="categoria-marcacao" aria-label="O que foi marcado"></select>
+                        <input type="text" id="descricao-marcacao" maxlength="120" placeholder="Descrição (opcional)" aria-label="Descrição do item marcado">
+                        <button type="button" class="secundario" id="btn-adicionar-marcacao">Adicionar marcação</button>
+                    </div>
+                    <ul class="lista-marcacoes" id="lista-marcacoes"></ul>
+                    <label class="autorizacao-foto">
+                        <input type="checkbox" id="foto-autorizada">
+                        <span>Confirmo que a foto é própria ou que tenho autorização para usá-la e remover a marca.</span>
+                    </label>
+                </div>
+
+                <div class="aviso-custo" id="aviso-custo-edicao" role="note"></div>
+
                 <div class="status-edicao-foto" id="status-edicao-foto"></div>
 
                 <div class="botoes-edicao">
-                    <button type="button" class="primario" id="btn-gerar-edicao">Gerar edição</button>
+                    <button type="button" class="primario" id="btn-gerar-edicao">Gerar remoção (cobrada)</button>
                     <button type="button" class="secundario" id="btn-aprovar-edicao" style="display:none">Aprovar</button>
                     <button type="button" class="secundario" id="btn-rejeitar-edicao" style="display:none">Rejeitar</button>
                     <button type="button" class="secundario" id="btn-voltar-original-edicao" style="display:none">Voltar ao original</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- Recorte local (sem IA): o resultado já está aplicado; aqui o
+             captador vê, reajusta com mouse/toque, pede outra sugestão ou desfaz. --}}
+        <div class="overlay-edicao" id="overlay-recorte">
+            <div class="painel-edicao-foto painel-largo">
+                <button type="button" class="fechar-painel" id="btn-fechar-recorte" title="Fechar">×</button>
+                <h3 id="titulo-recorte">Recorte aplicado</h3>
+                <div class="resultado-recorte">
+                    <img id="img-resultado-recorte" alt="Resultado do recorte">
+                    <span id="texto-resultado-recorte"></span>
+                </div>
+                <p style="font-size:12px;color:var(--texto-suave);margin:4px 0 8px">Para reajustar, arraste a área clara ou puxe os cantos. O recorte nunca fica menor que 800 × 600 px.</p>
+                <div class="seletor-area" id="area-recorte">
+                    <img id="img-base-recorte" alt="Foto inteira para reajustar o recorte">
+                </div>
+                <div class="status-edicao-foto" id="status-recorte" role="status"></div>
+                <div class="botoes-edicao">
+                    <button type="button" class="primario" id="btn-aplicar-ajuste">Aplicar ajuste</button>
+                    <button type="button" class="secundario" id="btn-outra-sugestao">Outra sugestão</button>
+                    <button type="button" class="secundario" id="btn-desfazer-recorte">Desfazer recorte</button>
+                    <button type="button" class="secundario" id="btn-concluir-recorte">Concluir</button>
                 </div>
             </div>
         </div>
@@ -1369,6 +1512,17 @@
                     <button type="button" class="secundario" id="btn-baixar-zip">Baixar pacote (ZIP)</button>
                 </div>
                 <div class="status-fotos" id="status-pacote-prontos"></div>
+
+                {{-- Versões finais (ativas) prontas para o Prontos: JPG/PNG
+                     de pelo menos 800 × 600 px, conferidos no servidor. --}}
+                <div class="entrega-fotos" id="entrega-fotos" hidden>
+                    <p class="resumo-fotos" id="resumo-entrega-fotos"></p>
+                    <div class="lista-ajuste" id="lista-ajuste-entrega"></div>
+                    <details>
+                        <summary>Baixar fotos uma a uma</summary>
+                        <div class="lista-download" id="lista-download-fotos"></div>
+                    </details>
+                </div>
 
                 <div class="secao-entrega" data-secao="identificacao">
                     <div class="secao-entrega-cabecalho">
@@ -1455,6 +1609,7 @@
     </script>
     <script src="{{ asset('js/asap-rascunho.js') }}?v={{ @filemtime(public_path('js/asap-rascunho.js')) }}"></script>
     <script src="{{ asset('js/asap-entorno.js') }}?v={{ @filemtime(public_path('js/asap-entorno.js')) }}"></script>
+    <script src="{{ asset('js/asap-fotos.js') }}?v={{ @filemtime(public_path('js/asap-fotos.js')) }}"></script>
     <script>
         // URLs absolutas geradas pelo Laravel: funcionam tanto acessando pelo
         // domínio raiz quanto por subpasta (ex.: http://localhost/asap-imoveis/public/asap).
@@ -1463,7 +1618,11 @@
         const URL_IMOVEIS_STAGING = @json(url('/api/imoveis-staging'));
         const URL_IMPORTAR_FICHA = @json(url('/api/importar-ficha-tecnica'));
 
-        const MINIMO_FOTOS = 25;
+        // Mínimo de fotos PRONTAS para a entrega: depende do tipo/subtipo
+        // confirmado no cadastro (25 ou 13). Não existe máximo.
+        let minimoFotos = AsapFotos.MINIMO_RESIDENCIAL;
+        // Última resposta de GET .../fotos-revisao (prontas, fora do padrão, duplicadas).
+        let revisaoFotos = null;
 
         // O PHP do servidor tem max_file_uploads=20 (não alteramos php.ini) —
         // 10 fica bem abaixo disso, com folga, mesmo que outros campos de
@@ -1680,6 +1839,7 @@
         function preencherRevisaoComDados(dados, origem = 'rascunho') {
             definirValor('endereco_informado', dados.endereco_informado || (origem === 'rascunho' ? montarEnderecoCompleto(dados) : ''));
             definirValor('tipo_imovel', dados.tipo_imovel);
+            atualizarOpcoesSubtipo(dados.subtipo_imovel);
             definirValor('negociacao', dados.negociacao);
             definirValor('utilizacao', dados.utilizacao);
             definirValor('logradouro', dados.logradouro);
@@ -2007,6 +2167,7 @@
         function montarPayloadCompleto() {
             return {
                 tipo_imovel: valorTexto('tipo_imovel'),
+                subtipo_imovel: valorTexto('subtipo_imovel'),
                 negociacao: valorTexto('negociacao'),
                 utilizacao: valorTexto('utilizacao'),
                 logradouro: valorTexto('logradouro'),
@@ -2053,17 +2214,332 @@
 
         // ---- Contador de fotos (visível em toda a navegação, no cabeçalho) ----
         // "Analisar fotos" fica de fato desabilitado (cinza) enquanto
-        // totalFotos < MINIMO_FOTOS. A validação do servidor continua ativa
+        // totalFotos < minimoFotos. A validação do servidor continua ativa
         // como defesa em profundidade, mas o estado visual do botão é a
         // fonte de verdade que o corretor vê.
         function atualizarContadorFotos() {
-            const contador = document.getElementById('contador-fotos');
-            contador.textContent = `${totalFotos} / ${MINIMO_FOTOS} fotos`;
-            contador.classList.toggle('contador-ok', totalFotos >= MINIMO_FOTOS);
-            contador.classList.toggle('contador-baixo', totalFotos < MINIMO_FOTOS);
+            const revisaoAtual = revisaoFotos && revisaoFotos.total === totalFotos ? revisaoFotos : null;
+            const resumo = AsapFotos.resumoContagem({
+                total: totalFotos,
+                minimo: minimoFotos,
+                prontas: revisaoAtual ? revisaoAtual.prontas : null,
+                faltam: revisaoAtual ? revisaoAtual.faltam : null,
+                foraDoPadrao: revisaoAtual ? revisaoAtual.fora_do_padrao.length : 0,
+            });
 
-            document.getElementById('btn-analisar-fotos').disabled = totalFotos < MINIMO_FOTOS;
+            const contador = document.getElementById('contador-fotos');
+            contador.textContent = resumo.contador;
+            contador.classList.toggle('contador-ok', resumo.ok);
+            contador.classList.toggle('contador-baixo', !resumo.ok);
+
+            const resumoEl = document.getElementById('resumo-fotos');
+            resumoEl.textContent = totalFotos > 0 ? resumo.detalhe : '';
+            resumoEl.classList.toggle('resumo-ok', resumo.ok);
+            resumoEl.classList.toggle('resumo-baixo', !resumo.ok);
+            document.getElementById('rotulo-fotos').textContent = `Fotos do imóvel (mínimo ${minimoFotos}, sem limite máximo)`;
+
+            document.getElementById('btn-analisar-fotos').disabled = totalFotos < minimoFotos;
             document.getElementById('aviso-sem-fotos').textContent = AsapRascunho.avisoFotos(totalFotos);
+        }
+
+        // ---- Subtipo (refina o tipo e define o mínimo de fotos) ----
+        function atualizarOpcoesSubtipo(valorDesejado) {
+            const tipo = document.getElementById('tipo_imovel').value;
+            const select = document.getElementById('subtipo_imovel');
+            const atual = valorDesejado !== undefined ? (valorDesejado || '') : select.value;
+            const opcoes = AsapFotos.subtiposDe(tipo);
+
+            select.innerHTML = '<option value="">— nenhum —</option>'
+                + Object.entries(opcoes).map(([valor, rotulo]) => `<option value="${valor}">${rotulo}</option>`).join('');
+            select.value = AsapFotos.subtipoValido(tipo, atual) ? atual : '';
+            document.getElementById('campo-subtipo_imovel').hidden = Object.keys(opcoes).length === 0;
+
+            minimoFotos = AsapFotos.minimoFotos(tipo, select.value);
+            if (revisaoFotos) revisaoFotos = null;
+            atualizarContadorFotos();
+        }
+
+        document.getElementById('tipo_imovel').addEventListener('change', () => atualizarOpcoesSubtipo());
+        document.getElementById('subtipo_imovel').addEventListener('change', () => atualizarOpcoesSubtipo());
+
+        // ---- Revisão das fotos para a entrega (servidor, sem IA) ----
+        const urlFoto = (fotoId, sufixo = '') => `${URL_IMOVEIS_STAGING}/${imovelStagingId}/fotos/${fotoId}${sufixo}`;
+
+        async function carregarRevisaoFotos() {
+            if (!imovelStagingId) return;
+            try {
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/fotos-revisao`, { headers: { 'Accept': 'application/json' } });
+                if (resposta.ok) aplicarRevisaoFotos(await resposta.json());
+            } catch (e) {
+                // Sem rede: o contador continua com o total local.
+            }
+        }
+
+        function aplicarRevisaoFotos(revisao) {
+            if (!revisao || typeof revisao.total !== 'number') return;
+            revisaoFotos = revisao;
+            minimoFotos = revisao.minimo;
+            totalFotos = revisao.total;
+            atualizarContadorFotos();
+
+            const foraPorId = {};
+            document.getElementById('lista-fora-do-padrao').innerHTML = (revisao.fora_do_padrao || []).map(item => {
+                foraPorId[item.foto_id] = item.mensagem;
+                return `<p>${escaparHtml(item.mensagem)}</p>`;
+            }).join('');
+
+            document.querySelectorAll('#grade-fotos-upload .thumb').forEach(thumb => {
+                const msg = foraPorId[thumb.dataset.fotoId];
+                thumb.classList.toggle('fora-do-padrao', !!msg);
+                const selo = thumb.querySelector('.selo-estado');
+                if (msg) {
+                    selo.hidden = false; selo.className = 'selo-estado ajuste'; selo.textContent = 'Ajustar'; selo.title = msg;
+                } else if (thumb.dataset.recortada === '1') {
+                    selo.hidden = false; selo.className = 'selo-estado recortada'; selo.textContent = 'Recortada'; selo.title = '';
+                } else {
+                    selo.hidden = true;
+                }
+            });
+
+            renderizarDuplicidades(revisao);
+        }
+
+        function escaparHtml(texto) {
+            return String(texto ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function renderizarDuplicidades(revisao) {
+            const painel = document.getElementById('painel-duplicidades');
+            const lista = document.getElementById('lista-duplicidades');
+            const pares = revisao.duplicidades || [];
+            painel.hidden = pares.length === 0;
+            document.getElementById('dica-duplicidades').textContent = pares.length
+                ? `Compare as miniaturas: se for a mesma foto, substitua uma delas ou use "Cortar" para destacar outra área. ${revisao.sugestao_substituicao} Se forem fotos diferentes do mesmo ambiente, mantenha as duas.`
+                : '';
+
+            lista.innerHTML = '';
+            pares.forEach(par => {
+                const bloco = document.createElement('div');
+                bloco.className = 'par-duplicado';
+                bloco.innerHTML = `
+                    <p><strong>${par.tipo === 'identica' ? 'Cópia idêntica' : 'Possível cópia'}</strong> — ${escaparHtml(par.mensagem)}</p>
+                    <div class="par-fotos">
+                        ${par.fotos.map((f, i) => `
+                            <figure>
+                                <img src="${f.url}" alt="Foto ${f.numero}">
+                                <figcaption>Foto ${f.numero}${f.largura ? ` · ${f.largura} × ${f.altura} px` : ''}${f.recortada ? ' · recortada' : ''}</figcaption>
+                                <div class="acoes-par">
+                                    <button type="button" class="secundario btn-cortar" data-foto="${f.id}" data-par="${par.fotos[1 - i].id}">Cortar</button>
+                                    <button type="button" class="secundario btn-substituir" data-foto="${f.id}">Substituir foto</button>
+                                </div>
+                            </figure>`).join('')}
+                    </div>
+                    <button type="button" class="secundario btn-manter">São fotos diferentes — manter as duas</button>
+                    <div class="mensagem-par" role="status"></div>
+                `;
+                const mensagem = bloco.querySelector('.mensagem-par');
+                bloco.querySelectorAll('.btn-cortar').forEach(btn => btn.addEventListener('click', () => cortarFoto(Number(btn.dataset.foto), Number(btn.dataset.par), btn, mensagem)));
+                bloco.querySelectorAll('.btn-substituir').forEach(btn => btn.addEventListener('click', () => escolherSubstituta(Number(btn.dataset.foto), mensagem)));
+                bloco.querySelector('.btn-manter').addEventListener('click', () => manterAsDuas(par.fotos.map(f => f.id), mensagem));
+                lista.appendChild(bloco);
+            });
+        }
+
+        async function manterAsDuas(ids, mensagem) {
+            try {
+                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/fotos-revisao/ignorar-duplicidade`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ fotos: ids }),
+                });
+                if (!resposta.ok) throw new Error();
+                aplicarRevisaoFotos(await resposta.json());
+            } catch (e) {
+                mensagem.textContent = 'Não foi possível salvar a decisão. Tente novamente.';
+            }
+        }
+
+        // ---- Substituir foto (mesma posição; capa preservada) ----
+        let fotoParaSubstituir = null;
+        let mensagemSubstituicao = null;
+
+        function escolherSubstituta(fotoId, mensagem) {
+            fotoParaSubstituir = fotoId;
+            mensagemSubstituicao = mensagem;
+            document.getElementById('input-substituir-foto').click();
+        }
+
+        document.getElementById('input-substituir-foto').addEventListener('change', async (evento) => {
+            const arquivo = evento.target.files[0];
+            evento.target.value = '';
+            if (!arquivo || !fotoParaSubstituir) return;
+            const mensagem = mensagemSubstituicao;
+            mensagem.textContent = 'Enviando a nova foto...';
+
+            const formData = new FormData();
+            formData.append('fotos[]', arquivo);
+            try {
+                const resposta = await fetch(urlFoto(fotoParaSubstituir, '/substituir'), { method: 'POST', headers: { 'Accept': 'application/json' }, body: formData });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok) throw new Error(dados.message || 'Não foi possível substituir a foto.');
+
+                const antiga = document.querySelector(`#grade-fotos-upload .thumb[data-foto-id="${dados.substituida_id}"]`);
+                const nova = criarThumbnailUpload(dados.foto);
+                if (antiga) antiga.replaceWith(nova); else document.getElementById('grade-fotos-upload').appendChild(nova);
+                if (fotoCapaId !== null && Number(fotoCapaId) === Number(dados.substituida_id)) fotoCapaId = dados.foto.id;
+                aplicarRevisaoFotos(dados.revisao);
+                document.getElementById('status-fotos').textContent = 'Foto substituída. Reanalise as fotos antes de concluir.';
+            } catch (e) {
+                mensagem.textContent = e.message;
+            } finally {
+                fotoParaSubstituir = null;
+            }
+        });
+
+        // ---- Cortar: o servidor aplica na hora o recorte sugerido (sem IA) ----
+        let recorteAtual = null;
+        let seletorRecorte = null;
+
+        async function cortarFoto(fotoId, parId, botao, mensagem) {
+            if (botao) botao.disabled = true;
+            if (mensagem) mensagem.textContent = 'Aplicando recorte...';
+            try {
+                const resposta = await fetch(urlFoto(fotoId, '/recorte'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(parId ? { par_foto_id: parId } : {}),
+                });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok) {
+                    throw new Error(dados.sem_recorte_adequado
+                        ? `${dados.message} ${dados.sugestao_substituicao || ''}`
+                        : (dados.message || 'Não foi possível recortar a foto.'));
+                }
+                if (mensagem) mensagem.textContent = '';
+                aplicarRecorteNaTela(dados);
+                abrirEditorRecorte(dados, parId);
+            } catch (e) {
+                if (mensagem) mensagem.textContent = e.message;
+            } finally {
+                if (botao) botao.disabled = false;
+            }
+        }
+
+        // Atualiza miniaturas (upload e revisão final) com a versão ativa.
+        function aplicarRecorteNaTela(dados) {
+            const foto = dados.foto;
+            const thumb = document.querySelector(`#grade-fotos-upload .thumb[data-foto-id="${foto.id}"]`);
+            if (thumb) {
+                thumb.querySelector('img').src = foto.url;
+                thumb.dataset.recortada = dados.recortada ? '1' : '0';
+                thumb.querySelector('.btn-reajustar').hidden = !dados.recortada;
+            }
+            aplicarEdicaoAtivaNoThumb(foto.id, foto.edicao_ativa_id ? foto.url : null);
+            if (fotosPorId[foto.id]) Object.assign(fotosPorId[foto.id], foto);
+            if (dados.revisao) aplicarRevisaoFotos(dados.revisao);
+        }
+
+        function abrirEditorRecorte(dados, parId) {
+            recorteAtual = { fotoId: dados.foto.id, parId: parId || null, sugestao: dados.recorte?.sugestao ?? 0, dados };
+            const area = document.getElementById('area-recorte');
+            const img = document.getElementById('img-base-recorte');
+            if (seletorRecorte) { seletorRecorte.destruir(); seletorRecorte = null; }
+
+            document.getElementById('status-recorte').textContent = '';
+            renderizarResultadoRecorte(dados);
+            document.getElementById('overlay-recorte').classList.add('active');
+
+            img.onload = () => {
+                if (seletorRecorte) seletorRecorte.destruir();
+                seletorRecorte = AsapFotos.criarSeletorArea(area, img, {
+                    modo: 'recorte',
+                    baseLargura: dados.base_largura || img.naturalWidth,
+                    baseAltura: dados.base_altura || img.naturalHeight,
+                    minimo: dados.minimo,
+                    inicial: dados.recorte ? { x: dados.recorte.x, y: dados.recorte.y, largura: dados.recorte.largura, altura: dados.recorte.altura } : null,
+                });
+            };
+            img.src = dados.url_base;
+        }
+
+        function renderizarResultadoRecorte(dados) {
+            const r = dados.recorte;
+            document.getElementById('titulo-recorte').textContent = dados.recortada ? 'Recorte aplicado' : 'Foto sem recorte';
+            const imgResultado = document.getElementById('img-resultado-recorte');
+            imgResultado.src = dados.foto.url;
+            imgResultado.hidden = !dados.recortada;
+            document.getElementById('texto-resultado-recorte').textContent = dados.recortada && r
+                ? `Versão ativa: ${r.largura} × ${r.altura} px${r.automatico ? ` (sugestão ${Number(r.sugestao) + 1} de ${r.total_sugestoes})` : ' (ajuste manual)'}. O original foi preservado.`
+                : 'A foto voltou à versão anterior. O original foi preservado.';
+            document.getElementById('btn-desfazer-recorte').disabled = !dados.recortada;
+        }
+
+        async function enviarRecorte(corpo, rotulo) {
+            const status = document.getElementById('status-recorte');
+            const botoes = document.querySelectorAll('#overlay-recorte .botoes-edicao button');
+            botoes.forEach(b => b.disabled = true);
+            status.textContent = rotulo;
+            try {
+                const resposta = await fetch(urlFoto(recorteAtual.fotoId, '/recorte'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ ...corpo, par_foto_id: recorteAtual.parId }),
+                });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok) throw new Error(dados.message || 'Não foi possível recortar.');
+                recorteAtual.dados = dados;
+                recorteAtual.sugestao = dados.recorte?.sugestao ?? recorteAtual.sugestao;
+                aplicarRecorteNaTela(dados);
+                renderizarResultadoRecorte(dados);
+                seletorRecorte?.definir({ x: dados.recorte.x, y: dados.recorte.y, largura: dados.recorte.largura, altura: dados.recorte.altura });
+                status.textContent = 'Recorte aplicado.';
+            } catch (e) {
+                status.textContent = e.message;
+            } finally {
+                botoes.forEach(b => b.disabled = false);
+                document.getElementById('btn-desfazer-recorte').disabled = !recorteAtual.dados.recortada;
+            }
+        }
+
+        document.getElementById('btn-aplicar-ajuste').addEventListener('click', () => {
+            const ret = seletorRecorte?.obter();
+            if (!ret) return;
+            enviarRecorte(ret, 'Aplicando ajuste...');
+        });
+        document.getElementById('btn-outra-sugestao').addEventListener('click', () => {
+            enviarRecorte({ sugestao: (Number(recorteAtual.sugestao) || 0) + 1 }, 'Buscando outro enquadramento...');
+        });
+        document.getElementById('btn-desfazer-recorte').addEventListener('click', async () => {
+            const status = document.getElementById('status-recorte');
+            try {
+                const resposta = await fetch(urlFoto(recorteAtual.fotoId, '/recorte'), { method: 'DELETE', headers: { 'Accept': 'application/json' } });
+                const dados = await resposta.json().catch(() => ({}));
+                if (!resposta.ok) throw new Error(dados.message || 'Não foi possível desfazer.');
+                const estado = { foto: dados.foto, recortada: false, recorte: null, revisao: dados.revisao };
+                recorteAtual.dados = { ...recorteAtual.dados, ...estado };
+                aplicarRecorteNaTela(estado);
+                renderizarResultadoRecorte(recorteAtual.dados);
+                seletorRecorte?.limpar();
+                status.textContent = 'Recorte desfeito. Use "Outra sugestão" para recortar de novo.';
+            } catch (e) {
+                status.textContent = e.message;
+            }
+        });
+        function fecharEditorRecorte() {
+            document.getElementById('overlay-recorte').classList.remove('active');
+            if (seletorRecorte) { seletorRecorte.destruir(); seletorRecorte = null; }
+        }
+        document.getElementById('btn-concluir-recorte').addEventListener('click', fecharEditorRecorte);
+        document.getElementById('btn-fechar-recorte').addEventListener('click', fecharEditorRecorte);
+
+        async function reabrirRecorte(fotoId) {
+            try {
+                const resposta = await fetch(urlFoto(fotoId, '/recorte'), { headers: { 'Accept': 'application/json' } });
+                if (!resposta.ok) throw new Error();
+                abrirEditorRecorte(await resposta.json(), null);
+            } catch (e) {
+                document.getElementById('aviso-fotos').textContent = 'Não foi possível abrir o recorte. Tente novamente.';
+            }
         }
 
         // ---- Salva o registro em modo rascunho (cria na primeira vez, atualiza depois) ----
@@ -2157,16 +2633,25 @@
         // ---- Thumbnails de fotos já enviadas ----
         // Fase de upload (tela de fotos): miniatura simples, só com remover —
         // a capa ainda não existe (só passa a existir depois da análise).
-        function adicionarThumbnail(foto) {
+        function criarThumbnailUpload(foto) {
             const div = document.createElement('div');
             div.className = 'thumb';
             div.dataset.fotoId = foto.id;
+            const recortada = foto.edicao_ativa && foto.edicao_ativa.tipo === 'recorte';
+            div.dataset.recortada = recortada ? '1' : '0';
             div.innerHTML = `
                 <img src="${foto.url}" alt="Foto do imóvel">
+                <span class="selo-estado" hidden></span>
                 <button type="button" class="remover-foto" title="Remover foto">×</button>
+                <button type="button" class="btn-reajustar" ${recortada ? '' : 'hidden'}>Reajustar</button>
             `;
             div.querySelector('.remover-foto').addEventListener('click', () => removerFoto(foto.id, div));
-            document.getElementById('grade-fotos-upload').appendChild(div);
+            div.querySelector('.btn-reajustar').addEventListener('click', () => reabrirRecorte(foto.id));
+            return div;
+        }
+
+        function adicionarThumbnail(foto) {
+            document.getElementById('grade-fotos-upload').appendChild(criarThumbnailUpload(foto));
         }
 
         // Fase de revisão final (pós-análise): miniatura com seleção de capa,
@@ -2200,7 +2685,7 @@
                 </div>
                 <div class="acoes-thumb">
                     <button type="button" class="btn-capa" title="Definir como foto de capa">Definir capa</button>
-                    ${temSugestaoValida ? '<button type="button" class="btn-editar" title="Remover itens temporários">Editar foto</button>' : ''}
+                    <button type="button" class="btn-editar" title="Remover objeto temporário, logomarca ou marca d'água">Remover objeto</button>
                 </div>
             `;
             div.querySelector('.btn-capa').addEventListener('click', () => selecionarFotoCapa(foto.id));
@@ -2300,57 +2785,164 @@
             }
         }
 
-        function abrirPainelEdicao(foto) {
+        let seletorMarcacao = null;
+        let marcacoes = [];
+        let gerandoEdicao = false;
+        let cotaEdicao = null;
+
+        function textoRegiao(r) {
+            const pct = v => Math.round(v * 100);
+            return `${pct(r.x)}–${pct(r.x + r.largura)}% da largura, ${pct(r.y)}–${pct(r.y + r.altura)}% da altura`;
+        }
+
+        function renderizarMarcacoes() {
+            document.getElementById('lista-marcacoes').innerHTML = marcacoes.map((m, i) => `
+                <li><span>${escaparHtml(m.rotulo)}${m.descricao ? ': ' + escaparHtml(m.descricao) : ''} — ${textoRegiao(m.regiao)}</span>
+                <button type="button" class="secundario" data-remover-marcacao="${i}">Remover</button></li>`).join('');
+            document.querySelectorAll('[data-remover-marcacao]').forEach(btn => btn.addEventListener('click', () => {
+                marcacoes.splice(Number(btn.dataset.removerMarcacao), 1);
+                renderizarMarcacoes();
+            }));
+        }
+
+        function renderizarCustoEdicao() {
+            const aviso = document.getElementById('aviso-custo-edicao');
+            if (!cotaEdicao) { aviso.textContent = ''; return; }
+            aviso.textContent = `Cada geração é uma chamada paga ao Gemini (${cotaEdicao.custo_estimado}). `
+                + `Restam ${cotaEdicao.restantes_foto} nesta foto, ${cotaEdicao.restantes_imovel} neste imóvel e ${cotaEdicao.restantes_mes} no mês. `
+                + 'O resultado só substitui a foto depois que você aprovar; o original é preservado.';
+        }
+
+        function mostrarResultadoEdicao(edicao) {
+            const imgEditada = document.getElementById('img-edicao-editada');
+            imgEditada.src = edicao.url;
+            imgEditada.style.display = 'block';
+            document.getElementById('btn-gerar-edicao').style.display = 'none';
+            document.getElementById('btn-aprovar-edicao').style.display = 'inline-block';
+            document.getElementById('btn-rejeitar-edicao').style.display = 'inline-block';
+            document.getElementById('status-edicao-foto').textContent = 'Edição gerada. Compare e aprove ou rejeite.';
+            imgEditada.closest('.comparacao-edicao')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+
+        async function abrirPainelEdicao(foto) {
             fotoEmEdicaoId = foto.id;
             edicaoEmAndamentoId = null;
+            gerandoEdicao = false;
+            marcacoes = [];
+            cotaEdicao = null;
             pararPollingEdicao();
 
-            document.getElementById('img-edicao-original').src = foto.url_original;
+            document.getElementById('img-edicao-original').src = foto.url;
             const imgEditada = document.getElementById('img-edicao-editada');
             imgEditada.style.display = 'none';
             imgEditada.src = '';
 
-            // Cada checkbox carrega a sugestão INTEIRA (categoria + descrição)
-            // exatamente como veio do backend — o corretor só pode escolher
-            // entre elas, nunca digitar algo novo (o backend rejeitaria).
+            // Sugestões da análise: o captador só escolhe entre elas.
             const selecao = document.getElementById('selecao-itens-edicao');
             const sugestoes = foto.itens_removiveis_sugeridos || [];
+            document.getElementById('campo-sugestoes-edicao').hidden = sugestoes.length === 0;
             selecao.innerHTML = sugestoes.map(item => `
                 <label>
                     <input type="checkbox" class="item-sugerido"
-                        data-categoria="${item.categoria.replace(/"/g, '&quot;')}"
-                        data-descricao="${item.descricao.replace(/"/g, '&quot;')}"
-                        checked>
-                    ${item.descricao}
+                        data-categoria="${escaparHtml(item.categoria)}"
+                        data-descricao="${escaparHtml(item.descricao)}">
+                    ${escaparHtml(item.descricao)}
                 </label>
             `).join('');
 
-            document.getElementById('status-edicao-foto').textContent = foto.edicao_ativa_id
-                ? 'Esta foto já tem uma versão editada ativa. Gerar uma nova tentativa não altera a versão ativa até você aprovar.'
+            // Marcação na versão ativa (é dela que a remoção parte).
+            const area = document.getElementById('area-marcacao');
+            const imgMarcacao = document.getElementById('img-marcacao');
+            if (seletorMarcacao) { seletorMarcacao.destruir(); seletorMarcacao = null; }
+            imgMarcacao.onload = () => {
+                if (seletorMarcacao) seletorMarcacao.destruir();
+                seletorMarcacao = AsapFotos.criarSeletorArea(area, imgMarcacao, {
+                    modo: 'marcacao', baseLargura: imgMarcacao.naturalWidth, baseAltura: imgMarcacao.naturalHeight,
+                });
+                area.classList.add('marcacao');
+            };
+            imgMarcacao.src = foto.url;
+            document.getElementById('descricao-marcacao').value = '';
+            document.getElementById('foto-autorizada').checked = false;
+            renderizarMarcacoes();
+
+            const status = document.getElementById('status-edicao-foto');
+            status.textContent = foto.edicao_ativa_id
+                ? 'Esta foto já tem uma versão ativa. Uma nova remoção parte dela e só vale depois de aprovada.'
                 : '';
 
-            document.getElementById('btn-gerar-edicao').style.display = 'inline-block';
-            document.getElementById('btn-gerar-edicao').disabled = false;
-            document.getElementById('btn-gerar-edicao').textContent = 'Gerar edição';
+            const btnGerar = document.getElementById('btn-gerar-edicao');
+            btnGerar.style.display = 'inline-block';
+            btnGerar.disabled = true;
+            btnGerar.textContent = 'Gerar remoção (cobrada)';
             document.getElementById('btn-aprovar-edicao').style.display = 'none';
             document.getElementById('btn-rejeitar-edicao').style.display = 'none';
             document.getElementById('btn-voltar-original-edicao').style.display = foto.edicao_ativa_id ? 'inline-block' : 'none';
-
             document.getElementById('overlay-edicao-foto').classList.add('active');
+
+            try {
+                const resposta = await fetch(urlFoto(foto.id, '/itens-removiveis'), { headers: { 'Accept': 'application/json' } });
+                const dados = await resposta.json();
+                if (!resposta.ok) throw new Error();
+                cotaEdicao = dados.cota;
+                document.getElementById('categoria-marcacao').innerHTML = Object.entries(dados.categorias_manuais || {})
+                    .map(([valor, rotulo]) => `<option value="${valor}">${escaparHtml(rotulo)}</option>`).join('');
+                renderizarCustoEdicao();
+
+                // Tentativa já em curso ou aguardando decisão: retoma, sem cobrar de novo.
+                const pendente = dados.edicao_pendente;
+                if (pendente) {
+                    edicaoEmAndamentoId = pendente.id;
+                    if (pendente.status === 'gerada') {
+                        mostrarResultadoEdicao(pendente);
+                    } else {
+                        btnGerar.textContent = 'Processando...';
+                        status.textContent = 'Já existe uma remoção em andamento para esta foto. Aguarde o resultado.';
+                        iniciarPollingEdicao();
+                        return;
+                    }
+                }
+                btnGerar.disabled = false;
+            } catch (e) {
+                status.textContent = 'Não foi possível consultar o custo da edição. Feche e abra de novo.';
+            }
         }
 
         function fecharPainelEdicao() {
             pararPollingEdicao();
+            if (seletorMarcacao) { seletorMarcacao.destruir(); seletorMarcacao = null; }
             document.getElementById('overlay-edicao-foto').classList.remove('active');
         }
 
         document.getElementById('btn-fechar-edicao').addEventListener('click', fecharPainelEdicao);
 
+        document.getElementById('btn-adicionar-marcacao').addEventListener('click', () => {
+            const regiao = seletorMarcacao?.obterFracao();
+            const status = document.getElementById('status-edicao-foto');
+            if (!regiao) {
+                status.textContent = 'Arraste sobre a foto para marcar o item antes de adicionar.';
+                return;
+            }
+            const select = document.getElementById('categoria-marcacao');
+            marcacoes.push({
+                categoria: select.value,
+                rotulo: select.options[select.selectedIndex]?.text || select.value,
+                descricao: document.getElementById('descricao-marcacao').value.trim(),
+                regiao,
+            });
+            document.getElementById('descricao-marcacao').value = '';
+            seletorMarcacao.limpar();
+            status.textContent = '';
+            renderizarMarcacoes();
+        });
+
         function itensSelecionadosNoPainel() {
-            return Array.from(document.querySelectorAll('.item-sugerido:checked')).map(el => ({
+            const sugeridos = Array.from(document.querySelectorAll('.item-sugerido:checked')).map(el => ({
                 categoria: el.dataset.categoria,
                 descricao: el.dataset.descricao,
             }));
+            const manuais = marcacoes.map(m => ({ categoria: m.categoria, descricao: m.descricao, origem: 'manual', regiao: m.regiao }));
+            return [...sugeridos, ...manuais];
         }
 
         function iniciarPollingEdicao() {
@@ -2368,18 +2960,13 @@
                     const status = document.getElementById('status-edicao-foto');
                     const btnGerar = document.getElementById('btn-gerar-edicao');
 
+                    gerandoEdicao = false;
                     if (dados.status === 'gerada') {
-                        status.textContent = 'Edição gerada. Compare e aprove ou rejeite.';
-                        const imgEditada = document.getElementById('img-edicao-editada');
-                        imgEditada.src = dados.url;
-                        imgEditada.style.display = 'block';
-                        btnGerar.style.display = 'none';
-                        document.getElementById('btn-aprovar-edicao').style.display = 'inline-block';
-                        document.getElementById('btn-rejeitar-edicao').style.display = 'inline-block';
+                        mostrarResultadoEdicao(dados);
                     } else if (dados.status === 'erro') {
                         status.textContent = dados.mensagem_erro || 'Falha ao gerar a edição. Tente novamente.';
                         btnGerar.disabled = false;
-                        btnGerar.textContent = 'Gerar edição';
+                        btnGerar.textContent = 'Gerar remoção (cobrada)';
                     }
                 } catch (e) {
                     // Falha transitória de rede — tenta de novo no próximo tick.
@@ -2388,38 +2975,62 @@
         }
 
         document.getElementById('btn-gerar-edicao').addEventListener('click', async () => {
+            // Clique repetido nunca dispara outra chamada paga: a trava local
+            // vale até a resposta; o servidor também devolve a tentativa em curso.
+            if (gerandoEdicao) return;
             const itens = itensSelecionadosNoPainel();
             const status = document.getElementById('status-edicao-foto');
 
             if (itens.length === 0) {
-                status.textContent = 'Selecione ao menos um item para remover.';
+                status.textContent = 'Marque na foto ou selecione ao menos um item para remover.';
+                return;
+            }
+            const temManual = itens.some(item => item.origem === 'manual');
+            const autorizada = document.getElementById('foto-autorizada').checked;
+            if (temManual && !autorizada) {
+                status.textContent = 'Confirme que a foto é própria ou autorizada antes de gerar.';
                 return;
             }
 
             const btn = document.getElementById('btn-gerar-edicao');
+            gerandoEdicao = true;
             btn.disabled = true;
             btn.textContent = 'Processando...';
-            status.textContent = 'Gerando edição — isso pode levar até um minuto.';
+            status.textContent = 'Gerando a remoção — isso pode levar até um minuto.';
 
             try {
-                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/fotos/${fotoEmEdicaoId}/edicoes`, {
+                const resposta = await fetch(urlFoto(fotoEmEdicaoId, '/edicoes'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({ itens }),
+                    body: JSON.stringify({ itens, foto_autorizada: autorizada }),
                 });
 
                 const dados = await resposta.json().catch(() => ({}));
 
                 if (!resposta.ok) {
-                    throw new Error(dados.message || 'Não foi possível iniciar a edição.');
+                    const erros = dados.errors ? Object.values(dados.errors).flat().join(' ') : '';
+                    throw new Error(erros || dados.message || 'Não foi possível iniciar a edição.');
                 }
 
                 edicaoEmAndamentoId = dados.id;
-                iniciarPollingEdicao();
+                if (cotaEdicao && resposta.status === 202) {
+                    cotaEdicao = { ...cotaEdicao,
+                        restantes_foto: Math.max(0, cotaEdicao.restantes_foto - 1),
+                        restantes_imovel: Math.max(0, cotaEdicao.restantes_imovel - 1),
+                        restantes_mes: Math.max(0, cotaEdicao.restantes_mes - 1) };
+                    renderizarCustoEdicao();
+                }
+                if (dados.status === 'gerada') {
+                    gerandoEdicao = false;
+                    mostrarResultadoEdicao(dados);
+                } else {
+                    iniciarPollingEdicao();
+                }
             } catch (e) {
+                gerandoEdicao = false;
                 status.textContent = e.message || 'Não foi possível iniciar a edição. Tente novamente.';
                 btn.disabled = false;
-                btn.textContent = 'Gerar edição';
+                btn.textContent = 'Gerar remoção (cobrada)';
             }
         });
 
@@ -2450,6 +3061,9 @@
                 if (!resposta.ok) throw new Error(dados.message || 'Não foi possível aprovar a edição.');
 
                 aplicarEdicaoAtivaNoThumb(fotoEmEdicaoId, dados.url);
+                if (fotosPorId[fotoEmEdicaoId]) Object.assign(fotosPorId[fotoEmEdicaoId], { edicao_ativa_id: dados.id, url: dados.url });
+                const thumbUpload = document.querySelector(`#grade-fotos-upload .thumb[data-foto-id="${fotoEmEdicaoId}"]`);
+                if (thumbUpload) { thumbUpload.querySelector('img').src = dados.url; thumbUpload.dataset.recortada = '0'; thumbUpload.querySelector('.btn-reajustar').hidden = true; }
                 status.textContent = 'Edição aprovada — agora é a versão ativa desta foto.';
                 document.getElementById('btn-aprovar-edicao').style.display = 'none';
                 document.getElementById('btn-rejeitar-edicao').style.display = 'none';
@@ -2484,7 +3098,7 @@
                 document.getElementById('btn-rejeitar-edicao').style.display = 'none';
                 document.getElementById('btn-gerar-edicao').style.display = 'inline-block';
                 document.getElementById('btn-gerar-edicao').disabled = false;
-                document.getElementById('btn-gerar-edicao').textContent = 'Gerar edição';
+                document.getElementById('btn-gerar-edicao').textContent = 'Gerar remoção (cobrada)';
                 document.getElementById('img-edicao-editada').style.display = 'none';
             } catch (e) {
                 status.textContent = e.message || 'Não foi possível rejeitar a edição. Tente novamente.';
@@ -2501,6 +3115,9 @@
                 if (!resposta.ok && resposta.status !== 204) throw new Error('Não foi possível voltar ao original.');
 
                 aplicarEdicaoAtivaNoThumb(fotoEmEdicaoId, null);
+                if (fotosPorId[fotoEmEdicaoId]) Object.assign(fotosPorId[fotoEmEdicaoId], { edicao_ativa_id: null, url: fotosPorId[fotoEmEdicaoId].url_original });
+                const thumbOriginal = document.querySelector(`#grade-fotos-upload .thumb[data-foto-id="${fotoEmEdicaoId}"]`);
+                if (thumbOriginal) { thumbOriginal.querySelector('img').src = fotosPorId[fotoEmEdicaoId]?.url_original || thumbOriginal.querySelector('img').src; thumbOriginal.dataset.recortada = '0'; thumbOriginal.querySelector('.btn-reajustar').hidden = true; }
                 status.textContent = 'Foto voltou a exibir a versão original.';
                 document.getElementById('btn-voltar-original-edicao').style.display = 'none';
                 document.getElementById('img-edicao-editada').style.display = 'none';
@@ -2524,6 +3141,7 @@
                 const dados = await resposta.json();
                 totalFotos = dados.total_fotos;
                 elementoThumb.remove();
+                if (dados.revisao) aplicarRevisaoFotos(dados.revisao);
 
                 // O backend já limpa foto_capa_id e/ou foto_capa_sugerida_id
                 // (FKs nullOnDelete) se a foto removida era a ativa e/ou a
@@ -2538,7 +3156,7 @@
 
                 atualizarContadorFotos();
                 atualizarBadgesCapa();
-                document.getElementById('status-fotos').textContent = `Foto removida. Total: ${totalFotos}/${MINIMO_FOTOS}.`;
+                document.getElementById('status-fotos').textContent = `Foto removida. Total: ${totalFotos}/${minimoFotos}.`;
             } catch (e) {
                 avisoFotos.textContent = 'Não foi possível remover a foto. Tente novamente.';
             }
@@ -2662,9 +3280,10 @@
                 totalFotos = dados.total_fotos;
                 enviadas += lote.length;
                 atualizarContadorFotos();
+                if (dados.revisao) aplicarRevisaoFotos(dados.revisao);
             }
 
-            statusFotos.textContent = `${quantidadeSelecionada} foto(s) enviada(s) com sucesso. Total: ${totalFotos}/${MINIMO_FOTOS}.`;
+            statusFotos.textContent = `${quantidadeSelecionada} foto(s) enviada(s) com sucesso. Total: ${totalFotos}/${minimoFotos}.`;
             evento.target.value = '';
             evento.target.disabled = false;
         });
@@ -2726,6 +3345,7 @@
                 }
 
                 mostrarTela('screen-fotos');
+                carregarRevisaoFotos();
             } catch (e) {
                 if (e.resposta && e.resposta.status === 422) {
                     const dados = await e.resposta.json();
@@ -3183,7 +3803,7 @@
                 bannerAnalise.textContent = 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
                 bannerAnalise.classList.add('active');
             } finally {
-                btn.disabled = totalFotos < MINIMO_FOTOS;
+                btn.disabled = totalFotos < minimoFotos;
                 btn.textContent = 'Analisar fotos';
             }
         });
@@ -3287,11 +3907,41 @@
                     const el = document.getElementById(`texto-secao-${secao}`);
                     if (el) el.textContent = (dados.secoes && dados.secoes[secao]) || '';
                 });
+                renderizarEntregaFotos(dados.fotos);
 
                 status.textContent = '';
             } catch (e) {
                 status.textContent = 'Não foi possível carregar os dados do pacote. Tente recarregar a página.';
             }
+        }
+
+        // Fotos prontas (versão ativa conferida no servidor) com download
+        // individual; as fora do padrão aparecem com o ajuste necessário.
+        function renderizarEntregaFotos(fotos) {
+            const bloco = document.getElementById('entrega-fotos');
+            if (!fotos || !Array.isArray(fotos.itens)) { bloco.hidden = true; return; }
+            bloco.hidden = false;
+
+            const resumo = AsapFotos.resumoContagem({
+                total: fotos.total, minimo: fotos.minimo, prontas: fotos.prontas, faltam: fotos.faltam,
+                foraDoPadrao: (fotos.fora_do_padrao || []).length,
+            });
+            const resumoEl = document.getElementById('resumo-entrega-fotos');
+            resumoEl.textContent = resumo.detalhe;
+            resumoEl.classList.toggle('resumo-ok', resumo.ok);
+            resumoEl.classList.toggle('resumo-baixo', !resumo.ok);
+
+            document.getElementById('lista-ajuste-entrega').innerHTML = (fotos.fora_do_padrao || [])
+                .map(item => `<p>${escaparHtml(item.mensagem)}</p>`).join('');
+
+            document.getElementById('lista-download-fotos').innerHTML = fotos.itens
+                .filter(item => !item.problema)
+                .map(item => `
+                    <figure>
+                        <img src="${item.url}" alt="Foto ${item.numero}" loading="lazy">
+                        Foto ${item.numero}${item.versao === 'recorte' ? ' · recortada' : (item.versao === 'remocao' ? ' · editada' : '')}<br>
+                        <a href="${item.url_download}" download>Baixar</a>
+                    </figure>`).join('');
         }
 
         async function copiarTexto(texto, elementoStatus, mensagemSucesso) {
@@ -3377,7 +4027,12 @@
             fotoCapaId = null;
             fotoCapaSugeridaId = null;
             fotoCapaSugeridaMotivo = null;
-            atualizarContadorFotos();
+            revisaoFotos = null;
+            document.getElementById('lista-fora-do-padrao').innerHTML = '';
+            document.getElementById('lista-duplicidades').innerHTML = '';
+            document.getElementById('painel-duplicidades').hidden = true;
+            document.getElementById('entrega-fotos').hidden = true;
+            atualizarOpcoesSubtipo('');
             atualizarDestaqueVazios();
             mostrarTela('screen-captura');
         }
@@ -3431,7 +4086,10 @@
                 document.getElementById('grade-fotos-upload').innerHTML = '';
                 fotos.forEach(adicionarThumbnail);
                 totalFotos = typeof dados.total_fotos === 'number' ? dados.total_fotos : fotos.length;
+                if (typeof dados.minimo_fotos === 'number') minimoFotos = dados.minimo_fotos;
+                revisaoFotos = null;
                 atualizarContadorFotos();
+                carregarRevisaoFotos();
 
                 fotoCapaId = dados.foto_capa_id ?? null;
                 fotoCapaSugeridaId = dados.foto_capa_sugerida_id ?? null;

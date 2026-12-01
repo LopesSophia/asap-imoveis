@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\PacoteProntosException;
 use App\Models\ImovelStaging;
 use App\Services\PacoteProntosService;
+use App\Services\RevisaoFotosService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -16,11 +17,27 @@ class ImovelStagingPacoteController extends Controller
      * Texto formatado (por seção + completo) usado pelos botões "copiar" da
      * tela de entrega — mesma fonte de dados usada dentro do ZIP.
      */
-    public function dados(ImovelStaging $imovelStaging, PacoteProntosService $service): JsonResponse
+    public function dados(ImovelStaging $imovelStaging, PacoteProntosService $service, RevisaoFotosService $revisao): JsonResponse
     {
+        $resumoFotos = $revisao->resumo($imovelStaging);
+
         return response()->json([
             'secoes' => $service->montarSecoes($imovelStaging),
             'texto_completo' => $service->montarTextoCompleto($imovelStaging),
+            // Fotos prontas x mínimo e as que precisam de ajuste, com
+            // download individual da versão ativa de cada foto pronta.
+            'fotos' => [
+                ...collect($resumoFotos)->except('duplicidades')->all(),
+                'itens' => $imovelStaging->fotos()->with(['edicaoAtiva', 'imovelStaging'])->get()->values()
+                    ->map(fn ($foto, $i) => [
+                        'id' => $foto->id,
+                        'numero' => $i + 1,
+                        'url' => $foto->url,
+                        'url_download' => url("/api/imoveis-staging/{$imovelStaging->id}/fotos/{$foto->id}/download"),
+                        'problema' => $foto->problemaEntrega(),
+                        'versao' => $foto->edicaoAtiva?->tipo,
+                    ])->all(),
+            ],
         ]);
     }
 

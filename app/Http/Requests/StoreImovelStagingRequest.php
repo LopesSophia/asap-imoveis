@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\RegraFotosImovel;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -61,6 +62,16 @@ class StoreImovelStagingRequest extends FormRequest
             // enviado por página antiga é simplesmente ignorado.
 
             'tipo_imovel' => ['required', 'in:apartamento,casa,terreno,comercial,cobertura'],
+            // Refina o tipo (e o mínimo de fotos): sobrado, studio, kitnet,
+            // sala/salão comercial, galpão. Precisa combinar com o tipo.
+            'subtipo_imovel' => [
+                'nullable', 'in:'.implode(',', RegraFotosImovel::todosSubtipos()),
+                function (string $atributo, mixed $valor, \Closure $falhar): void {
+                    if (! RegraFotosImovel::subtipoCombinaComTipo($this->input('tipo_imovel'), $valor)) {
+                        $falhar('O subtipo não combina com o tipo de imóvel escolhido.');
+                    }
+                },
+            ],
             'negociacao' => ['nullable', 'in:venda,locacao,venda_e_locacao'],
             'utilizacao' => ['nullable', 'in:residencial,comercial'],
 

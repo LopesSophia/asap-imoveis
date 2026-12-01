@@ -56,12 +56,14 @@ class EdicaoFotoCotaService
                 throw new EdicaoFotoLimiteExcedidoException(EdicaoFotoLimiteExcedidoException::MENSAL);
             }
 
-            $tentativasFoto = $foto->edicoes()->count();
+            // Só remoções pelo Gemini contam: recortes locais não têm custo
+            // nem limite.
+            $tentativasFoto = $foto->edicoes()->where('tipo', ImovelStagingFotoEdicao::TIPO_REMOCAO)->count();
             if ($tentativasFoto >= (int) config('services.gemini.limite_tentativas_por_foto')) {
                 throw new EdicaoFotoLimiteExcedidoException(EdicaoFotoLimiteExcedidoException::FOTO);
             }
 
-            $tentativasImovel = $foto->imovelStaging->edicoesFotos()->count();
+            $tentativasImovel = $foto->imovelStaging->edicoesFotos()->where('imovel_staging_foto_edicoes.tipo', ImovelStagingFotoEdicao::TIPO_REMOCAO)->count();
             if ($tentativasImovel >= (int) config('services.gemini.limite_tentativas_por_imovel')) {
                 throw new EdicaoFotoLimiteExcedidoException(EdicaoFotoLimiteExcedidoException::IMOVEL);
             }
@@ -75,11 +77,35 @@ class EdicaoFotoCotaService
                 'provider' => 'gemini',
                 'modelo' => config('services.gemini.model'),
                 'status' => ImovelStagingFotoEdicao::PENDENTE,
+                'tipo' => ImovelStagingFotoEdicao::TIPO_REMOCAO,
+                // Parte da versão ativa (ex.: um recorte já aplicado); o
+                // original nunca é alterado.
+                'caminho_base' => $foto->caminhoAtivo(),
             ]);
         });
 
         GerarEdicaoFotoJob::dispatch($edicao->id);
 
         return $edicao;
+    }
+
+    /**
+     * Quantas remoções ainda cabem (foto, imóvel, mês) e o custo estimado
+     * de cada uma — mostrado ao captador ANTES de gerar.
+     *
+     * @return array{restantes_foto: int, restantes_imovel: int, restantes_mes: int, custo_estimado: string}
+     */
+    public function situacao(ImovelStagingFoto $foto): array
+    {
+        $usadasMes = (int) (GeminiUsoMensal::where('ano_mes', now()->format('Y-m'))->value('quantidade') ?? 0);
+
+        return [
+            'restantes_foto' => max(0, (int) config('services.gemini.limite_tentativas_por_foto')
+                - $foto->edicoes()->where('tipo', ImovelStagingFotoEdicao::TIPO_REMOCAO)->count()),
+            'restantes_imovel' => max(0, (int) config('services.gemini.limite_tentativas_por_imovel')
+                - $foto->imovelStaging->edicoesFotos()->where('imovel_staging_foto_edicoes.tipo', ImovelStagingFotoEdicao::TIPO_REMOCAO)->count()),
+            'restantes_mes' => max(0, (int) config('services.gemini.limite_chamadas_mensal') - $usadasMes),
+            'custo_estimado' => (string) config('services.gemini.custo_estimado_por_edicao'),
+        ];
     }
 }

@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Exceptions\EdicaoFotoException;
 use App\Models\ImovelStagingFotoEdicao;
 use App\Services\EdicaoFotoGeminiService;
+use App\Support\ArmazenamentoFotos;
+use App\Support\MetadadosFoto;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,14 +43,18 @@ class GerarEdicaoFotoJob implements ShouldQueue
 
         $foto = $edicao->imovelStagingFoto;
         $caminhoDestino = "imoveis/{$foto->imovel_staging_id}/edicoes/{$foto->id}/{$edicao->id}.jpg";
+        $caminhoBase = $edicao->caminho_base && ArmazenamentoFotos::existe($edicao->caminho_base)
+            ? $edicao->caminho_base
+            : $foto->caminho;
 
         try {
-            $resultado = $service->editar($foto->caminho, $edicao->prompt_enviado, $caminhoDestino);
+            $resultado = $service->editar($caminhoBase, $edicao->prompt_enviado, $caminhoDestino);
 
             $edicao->update([
                 'status' => ImovelStagingFotoEdicao::GERADA,
                 'caminho_arquivo_editado' => $resultado['caminho'],
                 'concluida_em' => now(),
+                ...(MetadadosFoto::calcular($resultado['caminho']) ?? []),
             ]);
         } catch (EdicaoFotoException $e) {
             $this->marcarErro($edicao, $e->getMessage());

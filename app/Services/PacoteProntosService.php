@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Exceptions\PacoteProntosException;
 use App\Models\ImovelStaging;
+use App\Models\ImovelStagingFoto;
 use App\Support\ArmazenamentoFotos;
+use App\Support\MetadadosFoto;
+use App\Support\RegraFotosImovel;
 use ZipArchive;
 
 /**
@@ -86,6 +89,17 @@ class PacoteProntosService
 
         $zip->addFromString('cadastro-prontos.txt', $this->montarTextoCompleto($imovelStaging));
 
+        $pendencias = $this->fotosQuePrecisamDeAjuste($imovelStaging);
+        if ($pendencias !== []) {
+            $zip->addFromString('AJUSTAR-ANTES-DE-ENVIAR.txt', implode("\n", [
+                'Estas fotos NÃO estão em "fotos-para-prontos" porque precisam de ajuste',
+                '(o Prontos aceita JPG ou PNG com pelo menos 800 × 600 px).',
+                'Elas estão na pasta "precisam-de-ajuste".',
+                '',
+                ...$pendencias,
+            ]));
+        }
+
         foreach ($this->montarListaDeArquivos($imovelStaging) as $arquivo) {
             $zip->addFile($this->caminhoAbsolutoSeguro($arquivo['origem']), $arquivo['destino']);
         }
@@ -107,25 +121,34 @@ class PacoteProntosService
      */
     public function montarListaDeArquivos(ImovelStaging $imovelStaging): array
     {
-        $fotos = $imovelStaging->fotos()->orderBy('ordem')->get();
-        $fotoCapa = $fotos->firstWhere('id', $imovelStaging->foto_capa_id) ?? $fotos->first();
+        $fotos = $imovelStaging->fotos()->with(['edicaoAtiva', 'imovelStaging'])->orderBy('ordem')->get()->values();
+
+        // Número visual (posição na grade) de cada foto, para as mensagens.
+        $numeroPorId = $fotos->mapWithKeys(fn (ImovelStagingFoto $foto, int $i) => [$foto->id => $i + 1]);
+
+        // Só versões ativas prontas (JPG/PNG real, pelo menos 800 × 600 px)
+        // vão para "fotos-para-prontos"; as demais vão para
+        // "precisam-de-ajuste" com o número da foto no nome.
+        $prontas = $fotos->filter(fn (ImovelStagingFoto $foto) => $foto->problemaEntrega() === null)->values();
+        $foraDoPadrao = $fotos->filter(fn (ImovelStagingFoto $foto) => $foto->problemaEntrega() !== null)->values();
+
+        $fotoCapa = $prontas->firstWhere('id', $imovelStaging->foto_capa_id) ?? $prontas->first();
 
         $arquivos = [];
 
         // Fotos para o Prontos: capa primeiro (nunca duplicada), depois as
-        // demais na ordem — usando a edição APROVADA ativa quando houver
-        // (caminhoAtivo() nunca resolve para uma edição rejeitada ou apenas
-        // "gerada"/pendente, só para uma com status "aprovada" — a mesma
-        // regra de edicao_ativa_id usada em toda a tela de fotos).
+        // demais na ordem — sempre a versão ATIVA (recorte ou remoção
+        // aprovada; caminhoAtivo() nunca resolve para uma edição rejeitada
+        // ou apenas "gerada"/pendente).
         if ($fotoCapa) {
             $arquivos[] = [
                 'origem' => $fotoCapa->caminhoAtivo(),
-                'destino' => 'fotos-para-prontos/01-CAPA'.$this->extensao($fotoCapa->caminhoAtivo()),
+                'destino' => 'fotos-para-prontos/01-CAPA'.$this->extensaoReal($fotoCapa),
             ];
         }
 
         $indice = 1;
-        foreach ($fotos as $foto) {
+        foreach ($prontas as $foto) {
             if ($fotoCapa && $foto->id === $fotoCapa->id) {
                 continue;
             }
@@ -133,7 +156,18 @@ class PacoteProntosService
             $indice++;
             $arquivos[] = [
                 'origem' => $foto->caminhoAtivo(),
-                'destino' => sprintf('fotos-para-prontos/%02d-foto%s', $indice, $this->extensao($foto->caminhoAtivo())),
+                'destino' => sprintf('fotos-para-prontos/%02d-foto%s', $indice, $this->extensaoReal($foto)),
+            ];
+        }
+
+        foreach ($foraDoPadrao as $foto) {
+            if (! ArmazenamentoFotos::existe($foto->caminhoAtivo())) {
+                continue;
+            }
+
+            $arquivos[] = [
+                'origem' => $foto->caminhoAtivo(),
+                'destino' => sprintf('precisam-de-ajuste/foto-%02d%s', $numeroPorId[$foto->id], $this->extensaoReal($foto)),
             ];
         }
 
@@ -148,6 +182,28 @@ class PacoteProntosService
         }
 
         return $arquivos;
+    }
+
+    /**
+     * "Foto N: motivo" de cada foto cuja versão ativa não pode ir para o Prontos.
+     *
+     * @return array<int, string>
+     */
+    public function fotosQuePrecisamDeAjuste(ImovelStaging $imovelStaging): array
+    {
+        return $imovelStaging->fotos()->with(['edicaoAtiva', 'imovelStaging'])->orderBy('ordem')->get()->values()
+            ->map(fn (ImovelStagingFoto $foto, int $i) => ($problema = $foto->problemaEntrega()) !== null ? 'Foto '.($i + 1).": {$problema}" : null)
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /** Extensão pelo formato REAL do arquivo ativo (não pelo nome). */
+    private function extensaoReal(ImovelStagingFoto $foto): string
+    {
+        $formato = $foto->metadadosAtivos()['formato'] ?? null;
+
+        return in_array($formato, MetadadosFoto::FORMATOS_ENTREGA, true) ? ".{$formato}" : $this->extensao($foto->caminhoAtivo());
     }
 
     private function extensao(string $caminho): string
@@ -183,7 +239,8 @@ class PacoteProntosService
         $linhas = [
             'IDENTIFICAÇÃO E LOCALIZAÇÃO',
             'CEP: '.$this->texto($imovelStaging->cep),
-            'Tipo de imóvel: '.$this->texto($imovelStaging->tipo_imovel),
+            'Tipo de imóvel: '.$this->texto($imovelStaging->tipo_imovel)
+                .(($subtipo = RegraFotosImovel::rotuloSubtipo($imovelStaging->subtipo_imovel)) ? " ({$subtipo})" : ''),
             'Utilização: '.$this->texto($imovelStaging->utilizacao),
             'Em condomínio: '.$this->booleano($imovelStaging->em_condominio),
             'Nome do condomínio/edifício: '.$this->texto($imovelStaging->nome_edificio),
@@ -277,11 +334,24 @@ class PacoteProntosService
     private function secaoFotos(ImovelStaging $imovelStaging): string
     {
         $total = $imovelStaging->fotos()->count();
+        $pendencias = $this->fotosQuePrecisamDeAjuste($imovelStaging);
+        $prontas = $total - count($pendencias);
+        $minimo = RegraFotosImovel::minimoPara($imovelStaging);
 
-        return implode("\n", [
+        $linhas = [
             'FOTOS',
-            "{$total} foto(s) — ver pasta \"fotos-para-prontos\" no pacote ZIP (01-CAPA é a foto de capa).",
-        ]);
+            "{$prontas} foto(s) pronta(s) para o Prontos (JPG/PNG, mínimo 800 × 600 px) — ver pasta \"fotos-para-prontos\" no pacote ZIP (01-CAPA é a foto de capa).",
+            $prontas >= $minimo
+                ? "Mínimo para este tipo de imóvel: {$minimo} fotos (atingido)."
+                : "Mínimo para este tipo de imóvel: {$minimo} fotos — faltam ".($minimo - $prontas).'.',
+        ];
+
+        if ($pendencias !== []) {
+            $linhas[] = 'Precisam de ajuste:';
+            array_push($linhas, ...$pendencias);
+        }
+
+        return implode("\n", $linhas);
     }
 
     private function texto($valor): string

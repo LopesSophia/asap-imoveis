@@ -6,6 +6,7 @@ use App\Models\ImovelStaging;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\CriaFotosDeEntrega;
 use Tests\TestCase;
 
 /**
@@ -15,6 +16,8 @@ use Tests\TestCase;
  */
 class ValidadorQualidadeAnuncioTest extends TestCase
 {
+    use CriaFotosDeEntrega;
+
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -36,6 +39,7 @@ class ValidadorQualidadeAnuncioTest extends TestCase
     {
         for ($i = 0; $i < $quantidade; $i++) {
             $imovel->fotos()->create(['caminho' => "imoveis/{$imovel->id}/{$i}.jpg", 'ordem' => $i]);
+            $this->gravarFotoDeEntrega("imoveis/{$imovel->id}/{$i}.jpg");
         }
     }
 

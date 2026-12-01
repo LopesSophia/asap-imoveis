@@ -15,12 +15,24 @@ use Illuminate\Support\Facades\DB;
 
 class ImovelStagingFotoEdicaoController extends Controller
 {
-    public function itensRemoviveis(ImovelStaging $imovelStaging, ImovelStagingFoto $foto): JsonResponse
+    public function itensRemoviveis(ImovelStaging $imovelStaging, ImovelStagingFoto $foto, EdicaoFotoCotaService $cotaService): JsonResponse
     {
         $this->garantirPertencimento($imovelStaging, $foto);
 
+        $emAndamento = $foto->edicoes()
+            ->where('tipo', ImovelStagingFotoEdicao::TIPO_REMOCAO)
+            ->whereIn('status', [...ImovelStagingFotoEdicao::EM_ANDAMENTO, ImovelStagingFotoEdicao::GERADA])
+            ->first();
+
         return response()->json([
             'itens_removiveis_sugeridos' => $foto->itens_removiveis_sugeridos ?? [],
+            'categorias_manuais' => StoreImovelStagingFotoEdicaoRequest::CATEGORIAS_MANUAIS,
+            // Mostrado ANTES de gerar: cada remoção é uma chamada paga ao Gemini.
+            'cota' => $cotaService->situacao($foto),
+            // Tentativa já em curso ou aguardando aprovação (reabrir o painel
+            // não gera outra cobrança).
+            'edicao_pendente' => $emAndamento,
+            'url_base' => $foto->url,
         ]);
     }
 
@@ -59,6 +71,7 @@ class ImovelStagingFotoEdicaoController extends Controller
         $this->garantirPertencimento($imovelStaging, $foto);
 
         $emAndamento = $foto->edicoes()
+            ->where('tipo', ImovelStagingFotoEdicao::TIPO_REMOCAO)
             ->whereIn('status', ImovelStagingFotoEdicao::EM_ANDAMENTO)
             ->first();
 
@@ -66,7 +79,7 @@ class ImovelStagingFotoEdicaoController extends Controller
             return response()->json($emAndamento, 200);
         }
 
-        $itens = array_values($request->validated('itens'));
+        $itens = $request->itensNormalizados();
         $promptEnviado = $geminiService->montarPrompt($itens);
 
         try {

@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\IsolaFaixaDeTamanho;
+use Tests\Concerns\CriaFotosDeEntrega;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,8 @@ use Tests\TestCase;
  */
 class RegeneracaoDescricaoEntornoTest extends TestCase
 {
+    use CriaFotosDeEntrega;
+
     use RefreshDatabase, IsolaFaixaDeTamanho;
 
     private const CHAVE_GOOGLE = 'AIzaChaveSecretaDeTeste_123456789';
@@ -344,6 +347,7 @@ class RegeneracaoDescricaoEntornoTest extends TestCase
         $imovel = $this->staging(['cep' => '03307-000', 'fotos_analisadas_em' => now()]);
         foreach (range(1, 25) as $i) {
             ImovelStagingFoto::create(['imovel_staging_id' => $imovel->id, 'caminho' => "imoveis/{$imovel->id}/f{$i}.jpg", 'ordem' => $i]);
+            $this->gravarFotoDeEntrega("imoveis/{$imovel->id}/f{$i}.jpg");
         }
 
         foreach ([null, '', "   \n  "] as $vazia) {
