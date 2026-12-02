@@ -2,9 +2,11 @@
 # Início do container do ASAP no Railway.
 #  - /data é o volume persistente: banco SQLite (/data/database.sqlite) e
 #    storage do Laravel (/data/storage: fotos privadas, sessões, logs).
-#  - Migrações NÃO rodam sozinhas: aplique-as conscientemente com
-#    `railway ssh -- php artisan migrate --force` (ou defina
-#    ASAP_MIGRAR_AO_INICIAR=1 para rodar no início).
+#  - Roda as migrações (php artisan migrate --force) com o volume montado,
+#    ANTES de subir o worker e o servidor, que dependem das colunas novas.
+#    Se a migração falhar, a inicialização é interrompida e o servidor não
+#    sobe. Faça backup do banco antes de publicar.
+#    ASAP_MIGRAR_AO_INICIAR=0 desliga (só para emergências).
 #  - Sobe o worker da fila (laço que o reinicia) e o FrankenPHP.
 set -euo pipefail
 cd /app
@@ -19,8 +21,13 @@ if [ ! -L /app/storage ]; then
 fi
 
 if [ -f "$DADOS/database.sqlite" ]; then
-    if [ "${ASAP_MIGRAR_AO_INICIAR:-0}" = "1" ]; then
-        php artisan migrate --force --no-interaction
+    if [ "${ASAP_MIGRAR_AO_INICIAR:-1}" != "0" ]; then
+        echo "ASAP: aplicando migrações em $DADOS/database.sqlite..."
+        if ! php artisan migrate --force --no-interaction; then
+            echo "ERRO: a migração falhou — inicialização interrompida; servidor e worker não foram iniciados." >&2
+            exit 1
+        fi
+        echo "ASAP: migrações aplicadas."
     fi
 else
     echo "AVISO: $DADOS/database.sqlite não existe — importe o banco antes de usar o ASAP." >&2
