@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Situação das fotos de um imóvel para a entrega: quantas estão prontas
- * (JPG/PNG de pelo menos 800 × 600 px na versão ativa), quantas faltam para
+ * (JPG/PNG de pelo menos 800 × 600 px na versão ativa, ou a cópia 800 × 600 px
+ * que o sistema gera para as menores), quantas faltam para
  * o mínimo do tipo, quais precisam de ajuste e quais parecem duplicadas.
  *
  * Tudo local, sem IA: duplicata exata pela assinatura do arquivo (SHA-256);
@@ -28,7 +29,7 @@ class RevisaoFotosService
     private const DIFERENCA_MAXIMA_PROPORCAO = 0.03;
 
     /**
-     * @return array{total: int, minimo: int, prontas: int, faltam: int, fora_do_padrao: array<int, array<string, mixed>>, duplicidades: array<int, array<string, mixed>>, sugestao_substituicao: string}
+     * @return array{total: int, minimo: int, prontas: int, faltam: int, fora_do_padrao: array<int, array<string, mixed>>, ajustadas: array<int, array<string, mixed>>, duplicidades: array<int, array<string, mixed>>, sugestao_substituicao: string}
      */
     public function resumo(ImovelStaging $imovel): array
     {
@@ -48,12 +49,25 @@ class RevisaoFotosService
 
         $prontas = $fotos->count() - count($foraDoPadrao);
 
+        // Menores que 800 × 600 px que o sistema já preparou em 800 × 600 px.
+        $ajustadas = $fotos
+            ->filter(fn (array $item) => $item['ajustada'])
+            ->map(fn (array $item) => [
+                'foto_id' => $item['foto']->id,
+                'numero' => $item['numero'],
+                'mensagem' => "Foto {$item['numero']}: {$item['meta']['largura']} × {$item['meta']['altura']} px — será entregue ampliada em "
+                    .MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA.' px (foto inteira, com borda neutra se a proporção for diferente).',
+            ])
+            ->values()
+            ->all();
+
         return [
             'total' => $fotos->count(),
             'minimo' => $minimo,
             'prontas' => $prontas,
             'faltam' => max(0, $minimo - $prontas),
             'fora_do_padrao' => $foraDoPadrao,
+            'ajustadas' => $ajustadas,
             'duplicidades' => $this->duplicidades($imovel, $fotos),
             'sugestao_substituicao' => RegraFotosImovel::sugestaoSubstituicao($imovel),
         ];
@@ -71,20 +85,23 @@ class RevisaoFotosService
     }
 
     /**
-     * @return Collection<int, array{foto: ImovelStagingFoto, numero: int, meta: ?array, problema: ?string}>
+     * @return Collection<int, array{foto: ImovelStagingFoto, numero: int, meta: ?array, problema: ?string, ajustada: bool}>
      */
     private function fotosComMetadados(ImovelStaging $imovel): Collection
     {
         return $imovel->fotos()->with(['edicaoAtiva', 'imovelStaging'])->get()
             ->values()
             ->map(function (ImovelStagingFoto $foto, int $indice) {
-                $meta = $foto->metadadosAtivos();
+                // Pronta = versão ativa no padrão OU cópia 800 × 600 px gerada
+                // e conferida pelo sistema (EntregaFotoService).
+                $entrega = $foto->entrega();
 
                 return [
                     'foto' => $foto,
                     'numero' => $indice + 1,
-                    'meta' => $meta,
-                    'problema' => MetadadosFoto::problemaEntrega($meta),
+                    'meta' => $foto->metadadosAtivos(),
+                    'problema' => $entrega['problema'],
+                    'ajustada' => $entrega['ajustada'],
                 ];
             });
     }
@@ -93,7 +110,7 @@ class RevisaoFotosService
      * Pares de fotos do mesmo imóvel (de qualquer lote) com a mesma
      * assinatura de arquivo ou assinatura visual muito próxima.
      *
-     * @param  Collection<int, array{foto: ImovelStagingFoto, numero: int, meta: ?array, problema: ?string}>  $fotos
+     * @param  Collection<int, array{foto: ImovelStagingFoto, numero: int, meta: ?array, problema: ?string, ajustada: bool}>  $fotos
      * @return array<int, array<string, mixed>>
      */
     private function duplicidades(ImovelStaging $imovel, Collection $fotos): array

@@ -76,6 +76,12 @@ class ArmazenamentoFotos
         self::publico()->delete($caminho);
     }
 
+    /** Arquivos (caminhos relativos) de um diretório do disco privado. */
+    public static function listarPrivados(string $diretorio): array
+    {
+        return self::privado()->files($diretorio);
+    }
+
     /** O arquivo ainda está no disco público (link /storage legado ativo)? */
     public static function estaNoPublico(string $caminho): bool
     {

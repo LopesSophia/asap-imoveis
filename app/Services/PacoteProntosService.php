@@ -93,7 +93,7 @@ class PacoteProntosService
         if ($pendencias !== []) {
             $zip->addFromString('AJUSTAR-ANTES-DE-ENVIAR.txt', implode("\n", [
                 'Estas fotos NÃO estão em "fotos-para-prontos" porque precisam de ajuste',
-                '(o Prontos aceita JPG ou PNG com pelo menos 800 × 600 px).',
+                '(o Prontos aceita JPG ou PNG com pelo menos 800 × 600 px; o sistema não conseguiu preparar estas).',
                 'Elas estão na pasta "precisam-de-ajuste".',
                 '',
                 ...$pendencias,
@@ -126,9 +126,11 @@ class PacoteProntosService
         // Número visual (posição na grade) de cada foto, para as mensagens.
         $numeroPorId = $fotos->mapWithKeys(fn (ImovelStagingFoto $foto, int $i) => [$foto->id => $i + 1]);
 
-        // Só versões ativas prontas (JPG/PNG real, pelo menos 800 × 600 px)
-        // vão para "fotos-para-prontos"; as demais vão para
-        // "precisam-de-ajuste" com o número da foto no nome.
+        // Vão para "fotos-para-prontos" as versões ativas prontas (JPG/PNG
+        // real, pelo menos 800 × 600 px) e, no lugar das menores, a cópia
+        // 800 × 600 px gerada e conferida pelo sistema (mesmo arquivo do
+        // download individual). Só o que o sistema não conseguiu preparar
+        // vai para "precisam-de-ajuste", com o número da foto no nome.
         $prontas = $fotos->filter(fn (ImovelStagingFoto $foto) => $foto->problemaEntrega() === null)->values();
         $foraDoPadrao = $fotos->filter(fn (ImovelStagingFoto $foto) => $foto->problemaEntrega() !== null)->values();
 
@@ -142,7 +144,7 @@ class PacoteProntosService
         // ou apenas "gerada"/pendente).
         if ($fotoCapa) {
             $arquivos[] = [
-                'origem' => $fotoCapa->caminhoAtivo(),
+                'origem' => $fotoCapa->entrega()['caminho'],
                 'destino' => 'fotos-para-prontos/01-CAPA'.$this->extensaoReal($fotoCapa),
             ];
         }
@@ -155,7 +157,7 @@ class PacoteProntosService
 
             $indice++;
             $arquivos[] = [
-                'origem' => $foto->caminhoAtivo(),
+                'origem' => $foto->entrega()['caminho'],
                 'destino' => sprintf('fotos-para-prontos/%02d-foto%s', $indice, $this->extensaoReal($foto)),
             ];
         }
@@ -198,10 +200,10 @@ class PacoteProntosService
             ->all();
     }
 
-    /** Extensão pelo formato REAL do arquivo ativo (não pelo nome). */
+    /** Extensão pelo formato REAL do arquivo entregue (não pelo nome). */
     private function extensaoReal(ImovelStagingFoto $foto): string
     {
-        $formato = $foto->metadadosAtivos()['formato'] ?? null;
+        $formato = $foto->entrega()['formato'] ?? null;
 
         return in_array($formato, MetadadosFoto::FORMATOS_ENTREGA, true) ? ".{$formato}" : $this->extensao($foto->caminhoAtivo());
     }
@@ -333,14 +335,17 @@ class PacoteProntosService
 
     private function secaoFotos(ImovelStaging $imovelStaging): string
     {
-        $total = $imovelStaging->fotos()->count();
+        $fotos = $imovelStaging->fotos()->with(['edicaoAtiva', 'imovelStaging'])->orderBy('ordem')->get();
+        $total = $fotos->count();
         $pendencias = $this->fotosQuePrecisamDeAjuste($imovelStaging);
         $prontas = $total - count($pendencias);
+        $ajustadas = $fotos->filter(fn (ImovelStagingFoto $foto) => $foto->entrega()['ajustada'])->count();
         $minimo = RegraFotosImovel::minimoPara($imovelStaging);
 
         $linhas = [
             'FOTOS',
             "{$prontas} foto(s) pronta(s) para o Prontos (JPG/PNG, mínimo 800 × 600 px) — ver pasta \"fotos-para-prontos\" no pacote ZIP (01-CAPA é a foto de capa).",
+            ...($ajustadas > 0 ? ["{$ajustadas} delas eram menores e foram ampliadas automaticamente para 800 × 600 px (foto inteira, borda neutra quando a proporção é diferente; o original foi preservado)."] : []),
             $prontas >= $minimo
                 ? "Mínimo para este tipo de imóvel: {$minimo} fotos (atingido)."
                 : "Mínimo para este tipo de imóvel: {$minimo} fotos — faltam ".($minimo - $prontas).'.',

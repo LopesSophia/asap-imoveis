@@ -6,6 +6,7 @@ use App\Http\Requests\StoreImovelStagingFotoRequest;
 use App\Models\ImovelStaging;
 use App\Models\ImovelStagingFoto;
 use App\Services\RevisaoFotosService;
+use App\Services\EntregaFotoService;
 use App\Support\ArmazenamentoFotos;
 use App\Support\MetadadosFoto;
 use Illuminate\Http\JsonResponse;
@@ -53,6 +54,7 @@ class ImovelStagingFotoController extends Controller
         foreach ($versoes as $versao) {
             ArmazenamentoFotos::apagar($versao);
         }
+        app(EntregaFotoService::class)->apagarAjustes($foto);
 
         // foto_capa_id (FK, nullOnDelete) cuida sozinho de se limpar quando a
         // foto removida era a capa ATIVA — nunca tocamos nele aqui, pra

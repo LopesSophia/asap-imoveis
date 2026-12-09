@@ -34,7 +34,9 @@ class ImovelStagingPacoteController extends Controller
                         'numero' => $i + 1,
                         'url' => $foto->url,
                         'url_download' => url("/api/imoveis-staging/{$imovelStaging->id}/fotos/{$foto->id}/download"),
-                        'problema' => $foto->problemaEntrega(),
+                        'problema' => $foto->entrega()['problema'],
+                        // Menor que 800 × 600: baixa a cópia 800 × 600 gerada pelo sistema.
+                        'ajustada' => $foto->entrega()['ajustada'],
                         'versao' => $foto->edicaoAtiva?->tipo,
                     ])->all(),
             ],

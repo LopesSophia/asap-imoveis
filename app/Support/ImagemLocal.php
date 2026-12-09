@@ -142,6 +142,34 @@ class ImagemLocal
     }
 
     /**
+     * Encaixa a imagem inteira (sem cortar nada) numa tela de exatamente
+     * $largura × $altura: redimensiona proporcionalmente e completa a sobra
+     * com cinza claro neutro, centralizando a foto. Sem IA — só GD.
+     */
+    public static function encaixarEmTela(GdImage $imagem, int $largura, int $altura, string $formato): string
+    {
+        $origemLargura = imagesx($imagem);
+        $origemAltura = imagesy($imagem);
+        $escala = min($largura / $origemLargura, $altura / $origemAltura);
+        $novaLargura = max(1, min($largura, (int) round($origemLargura * $escala)));
+        $novaAltura = max(1, min($altura, (int) round($origemAltura * $escala)));
+
+        $tela = imagecreatetruecolor($largura, $altura);
+        imagefill($tela, 0, 0, imagecolorallocate($tela, 240, 240, 240));
+        imagealphablending($tela, true);
+        imagecopyresampled(
+            $tela, $imagem,
+            intdiv($largura - $novaLargura, 2), intdiv($altura - $novaAltura, 2), 0, 0,
+            $novaLargura, $novaAltura, $origemLargura, $origemAltura
+        );
+
+        ob_start();
+        $formato === self::FORMATO_PNG ? imagepng($tela, null, 6) : imagejpeg($tela, null, 92);
+
+        return (string) ob_get_clean();
+    }
+
+    /**
      * Mapa de detalhe (magnitude do gradiente) numa versão reduzida da
      * imagem: usado para escolher um enquadramento com conteúdo, não parede lisa.
      *

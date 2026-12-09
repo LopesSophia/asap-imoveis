@@ -9,6 +9,7 @@ use App\Models\ImovelStagingFoto;
 use App\Models\ImovelStagingFotoEdicao;
 use App\Services\RecorteFotoService;
 use App\Services\RevisaoFotosService;
+use App\Services\EntregaFotoService;
 use App\Support\ArmazenamentoFotos;
 use App\Support\ImagemLocal;
 use App\Support\MetadadosFoto;
@@ -160,6 +161,7 @@ class ImovelStagingFotoRevisaoController extends Controller
         foreach ($caminhosAntigos as $antigo) {
             ArmazenamentoFotos::apagar($antigo);
         }
+        app(EntregaFotoService::class)->apagarAjustes($foto);
 
         $imovelStaging->refresh()->invalidarAnaliseFotografica();
 
@@ -174,23 +176,24 @@ class ImovelStagingFotoRevisaoController extends Controller
     /**
      * Download individual da versão ATIVA (recorte ou remoção aprovada,
      * senão o original), já conferida: JPG/PNG real e pelo menos 800 × 600 px.
+     * Se a versão ativa for menor, entrega a cópia 800 × 600 px gerada pelo
+     * sistema — o mesmo arquivo que vai no ZIP.
      */
     public function download(ImovelStaging $imovelStaging, ImovelStagingFoto $foto): BinaryFileResponse|JsonResponse
     {
         $this->garantirPertencimento($imovelStaging, $foto);
 
         $numero = $imovelStaging->fotos()->where('ordem', '<', $foto->ordem)->count() + 1;
-        $problema = $foto->problemaEntrega();
+        $entrega = $foto->entrega();
 
-        if ($problema !== null) {
-            return response()->json(['message' => "Foto {$numero} precisa de ajuste: {$problema}"], 422);
+        if ($entrega['problema'] !== null) {
+            return response()->json(['message' => "Foto {$numero} precisa de ajuste: {$entrega['problema']}"], 422);
         }
 
-        $caminho = $foto->caminhoAtivo();
-        $absoluto = ArmazenamentoFotos::caminhoAbsoluto($caminho);
+        $absoluto = ArmazenamentoFotos::caminhoAbsoluto($entrega['caminho']);
         abort_if($absoluto === null, 404);
 
-        $formato = $foto->metadadosAtivos()['formato'];
+        $formato = $entrega['formato'];
         $nome = sprintf('imovel-%d-foto-%02d.%s', $imovelStaging->id, $numero, $formato);
 
         $resposta = new BinaryFileResponse($absoluto, 200, [

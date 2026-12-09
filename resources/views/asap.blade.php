@@ -895,6 +895,7 @@
         }
         .grade-fotos .thumb .selo-estado.ajuste { background: var(--erro); }
         .grade-fotos .thumb .selo-estado.recortada { background: #2e7d32; }
+        .grade-fotos .thumb .selo-estado.ampliada { background: #1565c0; }
         .grade-fotos .thumb.fora-do-padrao { border: 2px solid var(--erro); }
         .grade-fotos .thumb .btn-reajustar {
             position: absolute; left: 4px; bottom: 4px; font-size: 11px; padding: 2px 8px;
@@ -1514,7 +1515,8 @@
                 <div class="status-fotos" id="status-pacote-prontos"></div>
 
                 {{-- Versões finais (ativas) prontas para o Prontos: JPG/PNG
-                     de pelo menos 800 × 600 px, conferidos no servidor. --}}
+                     de pelo menos 800 × 600 px, conferidos no servidor; as
+                     menores saem ampliadas em 800 × 600 px pelo sistema. --}}
                 <div class="entrega-fotos" id="entrega-fotos" hidden>
                     <p class="resumo-fotos" id="resumo-entrega-fotos"></p>
                     <div class="lista-ajuste" id="lista-ajuste-entrega"></div>
@@ -2282,6 +2284,8 @@
             totalFotos = revisao.total;
             atualizarContadorFotos();
 
+            const ajustadaPorId = {};
+            (revisao.ajustadas || []).forEach(item => { ajustadaPorId[item.foto_id] = item.mensagem; });
             const foraPorId = {};
             document.getElementById('lista-fora-do-padrao').innerHTML = (revisao.fora_do_padrao || []).map(item => {
                 foraPorId[item.foto_id] = item.mensagem;
@@ -2296,6 +2300,8 @@
                     selo.hidden = false; selo.className = 'selo-estado ajuste'; selo.textContent = 'Ajustar'; selo.title = msg;
                 } else if (thumb.dataset.recortada === '1') {
                     selo.hidden = false; selo.className = 'selo-estado recortada'; selo.textContent = 'Recortada'; selo.title = '';
+                } else if (ajustadaPorId[thumb.dataset.fotoId]) {
+                    selo.hidden = false; selo.className = 'selo-estado ampliada'; selo.textContent = '800 × 600'; selo.title = ajustadaPorId[thumb.dataset.fotoId];
                 } else {
                     selo.hidden = true;
                 }
@@ -3939,7 +3945,7 @@
                 .map(item => `
                     <figure>
                         <img src="${item.url}" alt="Foto ${item.numero}" loading="lazy">
-                        Foto ${item.numero}${item.versao === 'recorte' ? ' · recortada' : (item.versao === 'remocao' ? ' · editada' : '')}<br>
+                        Foto ${item.numero}${item.versao === 'recorte' ? ' · recortada' : (item.versao === 'remocao' ? ' · editada' : '')}${item.ajustada ? ' · ampliada para 800 × 600' : ''}<br>
                         <a href="${item.url_download}" download>Baixar</a>
                     </figure>`).join('');
         }

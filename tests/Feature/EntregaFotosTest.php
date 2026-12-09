@@ -113,7 +113,7 @@ class EntregaFotosTest extends TestCase
             ->assertJson(['total' => 13, 'minimo' => 13, 'prontas' => 13, 'faltam' => 0]);
     }
 
-    public function test_apartamento_exige_25_prontas_e_foto_pequena_nao_conta(): void
+    public function test_apartamento_exige_25_prontas_e_foto_pequena_conta_pela_versao_ampliada(): void
     {
         $staging = $this->staging();
         $this->enviarDiferentes($staging, 24);
@@ -122,10 +122,10 @@ class EntregaFotosTest extends TestCase
         $revisao = $this->getJson("/api/imoveis-staging/{$staging->id}/fotos-revisao")->json();
 
         $this->assertSame(25, $revisao['total']);
-        $this->assertSame(24, $revisao['prontas']);
-        $this->assertSame(1, $revisao['faltam']);
-        $this->assertCount(1, $revisao['fora_do_padrao']);
-        $this->assertStringContainsString('Foto 25: 640 × 480 px', $revisao['fora_do_padrao'][0]['mensagem']);
+        $this->assertSame(25, $revisao['prontas']);
+        $this->assertSame(0, $revisao['faltam']);
+        $this->assertSame([], $revisao['fora_do_padrao']);
+        $this->assertStringContainsString('Foto 25: 640 × 480 px', $revisao['ajustadas'][0]['mensagem']);
     }
 
     public function test_entrega_com_mais_de_25_fotos_sem_limite_maximo(): void
@@ -461,23 +461,24 @@ class EntregaFotosTest extends TestCase
         $this->assertStringContainsString('foto-02.png', $png->headers->get('Content-Disposition'));
         $this->assertSame(ImagemLocal::FORMATO_PNG, ImagemLocal::formatoReal(file_get_contents($png->getFile()->getPathname())));
 
-        // Fora do padrão: indica qual foto ajustar.
-        $this->get("/api/imoveis-staging/{$staging->id}/fotos/{$pequena->id}/download")
-            ->assertStatus(422)
-            ->assertJsonFragment(['message' => 'Foto 4 precisa de ajuste: 640 × 480 px: abaixo do mínimo de 800 × 600 px. Substitua por uma foto maior ou desfaça o recorte.']);
+        // Menor que 800 × 600: baixa a cópia 800 × 600 gerada pelo sistema.
+        $ampliada = $this->get("/api/imoveis-staging/{$staging->id}/fotos/{$pequena->id}/download")->assertOk();
+        $bytesAmpliada = file_get_contents($ampliada->getFile()->getPathname());
+        $this->assertSame(['largura' => 800, 'altura' => 600], ImagemLocal::dimensoes($bytesAmpliada));
+        $this->assertStringContainsString('foto-04.jpg', $ampliada->headers->get('Content-Disposition'));
 
-        // ZIP: mesmas versões ativas; a pequena vai para "precisam-de-ajuste".
+        // ZIP: mesmas versões ativas; a pequena entra pela cópia ampliada.
         $lista = collect(app(PacoteProntosService::class)->montarListaDeArquivos($staging->fresh()))->pluck('origem', 'destino');
         $this->assertSame($recorte->caminho_arquivo_editado, $lista['fotos-para-prontos/01-CAPA.jpg']);
         $this->assertSame($remocao->caminho_arquivo_editado, $lista['fotos-para-prontos/02-foto.png']);
         $this->assertSame($f3->caminho, $lista['fotos-para-prontos/03-foto.jpg']);
-        $this->assertSame($pequena->caminho, $lista['precisam-de-ajuste/foto-04.jpg']);
-        $this->assertFalse($lista->has('fotos-para-prontos/04-foto.jpg'));
+        $this->assertSame($bytesAmpliada, Storage::disk('local')->get($lista['fotos-para-prontos/04-foto.jpg']));
+        $this->assertFalse($lista->has('precisam-de-ajuste/foto-04.jpg'));
 
         $texto = app(PacoteProntosService::class)->montarSecoes($staging->fresh())['fotos'];
-        $this->assertStringContainsString('3 foto(s) pronta(s)', $texto);
-        $this->assertStringContainsString('faltam 22', $texto);
-        $this->assertStringContainsString('Foto 4: 640 × 480 px', $texto);
+        $this->assertStringContainsString('4 foto(s) pronta(s)', $texto);
+        $this->assertStringContainsString('faltam 21', $texto);
+        $this->assertStringNotContainsString('Precisam de ajuste', $texto);
 
         if (class_exists(\ZipArchive::class)) {
             $resposta = $this->get("/api/imoveis-staging/{$staging->id}/pacote-prontos.zip")->assertOk();
@@ -485,7 +486,8 @@ class EntregaFotosTest extends TestCase
             $zip->open($resposta->getFile()->getPathname());
             $this->assertSame(Storage::disk('local')->get($recorte->caminho_arquivo_editado), $zip->getFromName('fotos-para-prontos/01-CAPA.jpg'));
             $this->assertSame(Storage::disk('local')->get($remocao->caminho_arquivo_editado), $zip->getFromName('fotos-para-prontos/02-foto.png'));
-            $this->assertStringContainsString('Foto 4', (string) $zip->getFromName('AJUSTAR-ANTES-DE-ENVIAR.txt'));
+            $this->assertSame($bytesAmpliada, $zip->getFromName('fotos-para-prontos/04-foto.jpg'));
+            $this->assertFalse($zip->getFromName('AJUSTAR-ANTES-DE-ENVIAR.txt'));
             $zip->close();
         }
     }
@@ -494,7 +496,8 @@ class EntregaFotosTest extends TestCase
     {
         $staging = $this->staging(['tipo_imovel' => 'comercial', 'fotos_analisadas_em' => now()]);
         $this->enviarDiferentes($staging, 12);
-        $this->enviar($staging, [$this->fotoDeEntrega('pequena.jpg', 700, 500)]);
+        // Arquivo que o sistema não consegue abrir nem ampliar.
+        $staging->fotos()->create(['caminho' => 'imoveis-staging/quebrada.jpg', 'ordem' => 99]);
         $staging->update(['fotos_analisadas_em' => now()]);
 
         $this->postJson("/api/imoveis-staging/{$staging->id}/finalizar")

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\EntregaFotoService;
 use App\Support\ArmazenamentoFotos;
 use App\Support\MetadadosFoto;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -145,9 +146,32 @@ class ImovelStagingFoto extends Model
         return $linha->only(['hash_arquivo', 'hash_visual', 'formato', 'largura', 'altura']);
     }
 
-    /** Motivo pelo qual a versão ativa não pode ir para o Prontos (null = pronta). */
+    /** @var array{chave: string, dados: array}|null */
+    private ?array $entregaPreparada = null;
+
+    /**
+     * Arquivo que vai para o Prontos (ZIP e download): a versão ativa, ou a
+     * cópia 800 × 600 px gerada pelo sistema quando ela é menor que o mínimo.
+     *
+     * @return array{caminho: ?string, formato: ?string, largura: ?int, altura: ?int, ajustada: bool, problema: ?string}
+     */
+    public function entrega(): array
+    {
+        $chave = $this->edicao_ativa_id.'|'.$this->caminhoAtivo();
+
+        if ($this->entregaPreparada === null || $this->entregaPreparada['chave'] !== $chave) {
+            $this->entregaPreparada = ['chave' => $chave, 'dados' => app(EntregaFotoService::class)->preparar($this)];
+        }
+
+        return $this->entregaPreparada['dados'];
+    }
+
+    /**
+     * Motivo pelo qual a foto não pode ir para o Prontos (null = pronta,
+     * inclusive quando o sistema preparou a versão 800 × 600 px).
+     */
     public function problemaEntrega(): ?string
     {
-        return MetadadosFoto::problemaEntrega($this->metadadosAtivos());
+        return $this->entrega()['problema'];
     }
 }
