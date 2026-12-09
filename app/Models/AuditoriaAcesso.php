@@ -15,6 +15,10 @@ class AuditoriaAcesso extends Model
 
     public const TIPO_DISPOSITIVO_REVOGADO = 'dispositivo_revogado';
 
+    public const TIPO_SENHA_REDEFINIDA = 'senha_redefinida';
+
+    public const TIPO_SENHA_ALTERADA = 'senha_alterada';
+
     protected $table = 'auditoria_acesso';
 
     protected $fillable = ['tipo', 'user_id', 'admin_user_id', 'ip', 'dados'];

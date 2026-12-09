@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\DispositivoCorretorController;
 use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\FotoArquivoController;
+use App\Http\Controllers\MinhaContaController;
 use Illuminate\Support\Facades\Route;
 
 // A raiz leva direto à tela de cadastro (a página padrão do Laravel depende
@@ -30,11 +31,19 @@ Route::middleware('acesso.autorizado')->group(function () {
         return view('asap');
     });
 
+    // Minha conta: o usuário logado troca a PRÓPRIA senha (sem id na rota).
+    // Também é a única tela liberada enquanto a senha é temporária.
+    Route::get('/minha-conta/senha', [MinhaContaController::class, 'editarSenha'])->name('minha-conta.senha.edit');
+    Route::post('/minha-conta/senha', [MinhaContaController::class, 'atualizarSenha'])->middleware('throttle:10,1,senha')->name('minha-conta.senha.update');
+
     Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/acessos', [DispositivoCorretorController::class, 'index'])->name('acessos.index');
         Route::get('/acessos/pendentes', [DispositivoCorretorController::class, 'pendentes'])->name('acessos.pendentes');
         Route::get('/usuarios/novo', [UsuarioController::class, 'create'])->name('usuarios.create');
+        Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
         Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
+        Route::get('/usuarios/{usuario}/senha', [UsuarioController::class, 'editarSenha'])->whereNumber('usuario')->name('usuarios.senha.edit');
+        Route::post('/usuarios/{usuario}/senha', [UsuarioController::class, 'redefinirSenha'])->whereNumber('usuario')->name('usuarios.senha.update');
         Route::post('/dispositivos/{dispositivo}/aprovar', [DispositivoCorretorController::class, 'aprovar'])->whereNumber('dispositivo')->name('dispositivos.aprovar');
         Route::post('/dispositivos/{dispositivo}/recusar', [DispositivoCorretorController::class, 'recusar'])->whereNumber('dispositivo')->name('dispositivos.recusar');
         Route::post('/dispositivos/{dispositivo}/revogar', [DispositivoCorretorController::class, 'revogar'])->whereNumber('dispositivo')->name('dispositivos.revogar');

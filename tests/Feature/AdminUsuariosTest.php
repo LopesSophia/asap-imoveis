@@ -77,7 +77,7 @@ class AdminUsuariosTest extends TestCase
         $this->req('carla', '203.0.113.5', 'GET', '/asap')->assertRedirect(route('login'));
     }
 
-    public function test_cria_administrador_que_entra_direto_no_painel(): void
+    public function test_cria_administrador_que_escolhe_a_senha_pessoal_e_entra_no_painel(): void
     {
         $resposta = $this->req('adm', '192.0.2.1', 'POST', route('admin.usuarios.store'), [
             'name' => 'Ana Admin', 'email' => 'ana.admin@exemplo.com', 'perfil' => 'administrador',
@@ -86,8 +86,13 @@ class AdminUsuariosTest extends TestCase
         $senha = html_entity_decode($m[1], ENT_QUOTES);
 
         $this->assertSame('administrador', User::where('email', 'ana.admin@exemplo.com')->sole()->perfil);
+        // Senha inicial: primeiro a senha pessoal, depois o painel.
         $this->req('ana', '203.0.113.6', 'POST', route('login.store'), ['email' => 'ana.admin@exemplo.com', 'password' => $senha])
-            ->assertRedirect(route('admin.acessos.index'));
+            ->assertRedirect(route('minha-conta.senha.edit'));
+        $this->req('ana', '203.0.113.6', 'GET', route('admin.usuarios.create'))->assertRedirect(route('minha-conta.senha.edit'));
+        $this->req('ana', '203.0.113.6', 'POST', route('minha-conta.senha.update'), [
+            'senha_atual' => $senha, 'password' => 'Pessoal-Ana-2026', 'password_confirmation' => 'Pessoal-Ana-2026',
+        ])->assertRedirect(route('admin.acessos.index'));
         $this->req('ana', '203.0.113.6', 'GET', route('admin.usuarios.create'))->assertOk();
     }
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DispositivoCorretor;
 use App\Models\User;
 use App\Services\DispositivoCorretorService;
+use App\Services\SenhaUsuarioService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,10 @@ use Symfony\Component\HttpFoundation\Cookie;
  */
 class LoginController extends Controller
 {
-    public function __construct(private readonly DispositivoCorretorService $navegadores) {}
+    public function __construct(
+        private readonly DispositivoCorretorService $navegadores,
+        private readonly SenhaUsuarioService $senhas,
+    ) {}
 
     public function create(): View
     {
@@ -52,8 +56,11 @@ class LoginController extends Controller
 
         if ($user->ehAdministrador()) {
             Auth::guard('web')->login($user);
+            $this->senhas->marcarSessao($request, $user);
 
-            return redirect()->intended(route('admin.acessos.index'));
+            return $user->senha_temporaria
+                ? redirect()->route('minha-conta.senha.edit')
+                : redirect()->intended(route('admin.acessos.index'));
         }
 
         $navegador = $this->navegadores->navegadorDe($user, $this->tokenDoCookie($request));
@@ -136,8 +143,11 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $request->session()->put(DispositivoCorretorService::CHAVE_SESSAO, $navegador->id);
         $this->navegadores->registrarSessao($navegador, $request->session()->getId(), $request->ip());
+        $this->senhas->marcarSessao($request, $user);
 
-        return redirect()->intended(url('/asap'));
+        return $user->senha_temporaria
+            ? redirect()->route('minha-conta.senha.edit')
+            : redirect()->intended(url('/asap'));
     }
 
     private function usuarioDaEtapa(Request $request): ?User

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Services\DispositivoCorretorService;
+use App\Services\SenhaUsuarioService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class GarantirAcessoAutorizado
 {
-    public function __construct(private readonly DispositivoCorretorService $dispositivos) {}
+    /** Rotas liberadas enquanto a conta ainda usa senha temporária. */
+    private const ROTAS_TROCA_DE_SENHA = ['minha-conta.senha.edit', 'minha-conta.senha.update'];
+
+    public function __construct(
+        private readonly DispositivoCorretorService $dispositivos,
+        private readonly SenhaUsuarioService $senhas,
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -39,19 +46,37 @@ class GarantirAcessoAutorizado
             return $this->negar($request, 'Credenciais inválidas.', 'conta_inativa', 401);
         }
 
-        if ($user->ehAdministrador()) {
-            return $next($request);
+        // Senha trocada ou redefinida depois que esta sessão foi aberta.
+        if (! $this->senhas->sessaoEmDia($request, $user)) {
+            $this->encerrarSessao($request);
+
+            return $this->negar($request, 'Sua senha foi alterada. Entre novamente com a senha nova.', 'senha_alterada', 401);
         }
 
-        $token = $request->cookie(config('acesso.cookie_navegador'));
+        if (! $user->ehAdministrador()) {
+            $token = $request->cookie(config('acesso.cookie_navegador'));
 
-        if ($this->dispositivos->sessaoValida($user, $request->session()->get(DispositivoCorretorService::CHAVE_SESSAO), $token, $request->ip())) {
-            return $next($request);
+            if (! $this->dispositivos->sessaoValida($user, $request->session()->get(DispositivoCorretorService::CHAVE_SESSAO), $token, $request->ip())) {
+                $this->encerrarSessao($request);
+
+                return $this->negar($request, 'Este navegador não está mais autorizado. Entre novamente para solicitar liberação.', 'navegador_nao_autorizado', 403);
+            }
         }
 
-        $this->encerrarSessao($request);
+        // Senha inicial ou redefinida pelo administrador: primeiro a senha pessoal.
+        if ($user->senha_temporaria && ! $request->routeIs(...self::ROTAS_TROCA_DE_SENHA)) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'message' => 'Escolha sua senha pessoal para continuar.',
+                    'codigo' => 'troca_de_senha_obrigatoria',
+                    'url' => route('minha-conta.senha.edit'),
+                ], 403);
+            }
 
-        return $this->negar($request, 'Este navegador não está mais autorizado. Entre novamente para solicitar liberação.', 'navegador_nao_autorizado', 403);
+            return redirect()->route('minha-conta.senha.edit');
+        }
+
+        return $next($request);
     }
 
     private function encerrarSessao(Request $request): void

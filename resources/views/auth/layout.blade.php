@@ -33,6 +33,15 @@
         .botao { display: inline-block; text-decoration: none; border-radius: 6px; padding: 8px 14px; font-size: .9rem; background: #2563eb; color: #fff; border: 0; cursor: pointer; }
         .botao.laranja { background: #ea580c; }
         .opcoes label { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 1rem; }
+        .campo-senha { display: flex; gap: 6px; align-items: stretch; }
+        .campo-senha input { flex: 1; min-width: 0; }
+        button.alternar-senha { background: #e5e7eb; color: #1f2937; white-space: nowrap; padding: 8px 10px; font-size: .85rem; }
+        .radio-bloco { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; font-size: 1rem; }
+        .radio-bloco input { margin-top: 4px; }
+        .selo { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: #e5e7eb; color: #374151; }
+        .selo.verde { background: #dcfce7; color: #166534; }
+        .selo.laranja { background: #ffedd5; color: #9a3412; }
+        .selo.cinza { background: #f3f4f6; color: #6b7280; }
         .credenciais { background: #f9fafb; border: 1px solid #d1d5db; border-radius: 6px; padding: 12px; font-family: Consolas, monospace; font-size: 1rem; white-space: pre-wrap; word-break: break-all; }
     </style>
 </head>

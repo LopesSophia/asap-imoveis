@@ -19,8 +19,7 @@
         <label for="email">E-mail</label>
         <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
 
-        <label for="password">Senha</label>
-        <input id="password" type="password" name="password" required autocomplete="current-password">
+        @include('partials.campo-senha', ['id' => 'password', 'name' => 'password', 'rotulo' => 'Senha', 'autocomplete' => 'current-password'])
 
         <button type="submit" class="bloco">Entrar</button>
     </form>

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\SenhaUsuarioService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -62,13 +63,15 @@ class GerenciarUsuarioAsap extends Command
 
         [$senha, $gerada] = $this->senha();
 
-        User::create([
+        $user = User::create([
             'name' => $nome,
             'email' => $email,
             'password' => $senha,
             'perfil' => $this->option('admin') ? User::PERFIL_ADMINISTRADOR : User::PERFIL_CORRETOR,
             'ativo' => true,
         ]);
+        // Senha inicial: no primeiro acesso a pessoa escolhe a senha pessoal.
+        $user->forceFill(['senha_temporaria' => true])->save();
 
         $this->info('Conta criada ('.($this->option('admin') ? 'administrador' : 'corretor').').');
         $this->mostrarSenha($senha, $gerada);
@@ -99,8 +102,11 @@ class GerenciarUsuarioAsap extends Command
         }
 
         [$senha, $gerada] = $this->senha();
-        $user->forceFill(['password' => $senha, 'remember_token' => Str::random(60)])->save();
-        $this->info('Senha redefinida.');
+        // Mesma regra da tela do administrador: senha temporária (a pessoa
+        // escolhe a pessoal no próximo acesso) e sessões abertas encerradas.
+        // Perfil, conta ativa e navegador aprovado não mudam.
+        app(SenhaUsuarioService::class)->redefinirTemporaria($user, $senha, null, null);
+        $this->info('Senha redefinida (temporária: a pessoa escolhe a senha pessoal no próximo acesso; sessões abertas encerradas).');
         $this->mostrarSenha($senha, $gerada);
 
         return self::SUCCESS;

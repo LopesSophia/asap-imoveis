@@ -33,6 +33,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'ativo' => 'boolean',
+            'senha_temporaria' => 'boolean',
+            'senha_versao' => 'integer',
         ];
     }
 

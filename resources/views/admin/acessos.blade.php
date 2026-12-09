@@ -8,10 +8,7 @@
         <h1>Navegadores autorizados dos corretores</h1>
         <div>
             <a href="{{ url('/asap') }}">Ir para o ASAP</a>
-            <form method="POST" action="{{ route('logout') }}" style="display:inline; margin-left:10px">
-                @csrf
-                <button type="submit" class="secundario">Sair</button>
-            </form>
+            <span style="margin-left:10px">@include('partials.minha-conta')</span>
         </div>
     </div>
 

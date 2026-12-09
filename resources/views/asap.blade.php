@@ -781,6 +781,7 @@
             border-radius: 8px; padding: 7px 12px; cursor: pointer; font-family: inherit;
         }
         .link-topo { color: var(--marca-escura); background: var(--marca-clara); }
+        .aviso-conta { margin: 10px 16px 0; padding: 10px 12px; border-radius: 8px; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; font-size: 14px; }
         .btn-sair { color: var(--grafite); background: #fff; border: 1px solid var(--cinza-borda); }
         /* Criar usuário (só administrador): mesmo formato, contorno na cor da marca. */
         .link-topo.link-criar { display: inline-flex; align-items: center; gap: 5px; background: #fff; color: var(--marca-escura); border: 1px solid var(--marca); }
@@ -980,14 +981,15 @@
             <div class="topo-acoes">
                 @if (auth()->user()?->ehAdministrador())
                     <a href="{{ route('admin.acessos.index') }}" class="link-topo" title="Liberações de acesso"><span class="rot-longo">Liberações de acesso</span><span class="rot-curto">Acessos</span></a>
+                    <a href="{{ route('admin.usuarios.index') }}" class="link-topo" id="btn-topo-usuarios" title="Usuários e senhas">Usuários</a>
                     <a href="{{ route('admin.usuarios.create') }}" class="link-topo link-criar" id="btn-topo-criar-usuario" title="Criar usuário"><svg class="icone-mais" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>Criar usuário</a>
                 @endif
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="btn-sair">Sair</button>
-                </form>
+                @include('partials.minha-conta', ['classeBotao' => 'btn-sair'])
             </div>
         </header>
+        @if (session('sucesso'))
+            <div class="aviso-conta" role="status">{{ session('sucesso') }}</div>
+        @endif
 
         {{-- Rascunho ativo: o ID fica na URL (?staging=N) e no localStorage —
              F5 reabre exatamente este cadastro a partir do backend. --}}

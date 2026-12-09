@@ -6,10 +6,7 @@
 <div class="largo">
     <div class="topo">
         <h1>Criar usuário</h1>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit" class="secundario">Sair</button>
-        </form>
+        @include('partials.minha-conta')
     </div>
 
     @include('admin._barra')
