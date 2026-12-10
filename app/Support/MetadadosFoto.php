@@ -18,6 +18,37 @@ class MetadadosFoto
     public const FORMATOS_ENTREGA = [ImagemLocal::FORMATO_JPG, ImagemLocal::FORMATO_PNG];
 
     /**
+     * Mínimo do Prontos pela orientação da foto: horizontal (ou quadrada)
+     * 800 × 600 px; vertical 600 × 800 px.
+     *
+     * @return array{largura: int, altura: int}
+     */
+    public static function minimoPara(int $largura, int $altura): array
+    {
+        return $altura > $largura
+            ? ['largura' => self::ALTURA_MINIMA, 'altura' => self::LARGURA_MINIMA]
+            : ['largura' => self::LARGURA_MINIMA, 'altura' => self::ALTURA_MINIMA];
+    }
+
+    /** Atende o mínimo da própria orientação (800 × 600 horizontal ou 600 × 800 vertical). */
+    public static function atendeMinimo(int $largura, int $altura): bool
+    {
+        $minimo = self::minimoPara($largura, $altura);
+
+        return $largura >= $minimo['largura'] && $altura >= $minimo['altura'];
+    }
+
+    /** "800 × 600 px (horizontal)" ou "600 × 800 px (vertical)". */
+    public static function rotuloMinimo(int $largura, int $altura): string
+    {
+        $minimo = self::minimoPara($largura, $altura);
+
+        return "{$minimo['largura']} × {$minimo['altura']} px (".($altura > $largura ? 'vertical' : 'horizontal').')';
+    }
+
+    public const REGRA_TEXTO = 'JPG ou PNG com pelo menos 800 × 600 px na horizontal ou 600 × 800 px na vertical';
+
+    /**
      * @return array{hash_arquivo: string, hash_visual: ?string, formato: ?string, largura: ?int, altura: ?int}|null
      */
     public static function calcular(string $caminho): ?array
@@ -84,8 +115,8 @@ class MetadadosFoto
 
         $largura = (int) ($meta['largura'] ?? 0);
         $altura = (int) ($meta['altura'] ?? 0);
-        if ($largura < self::LARGURA_MINIMA || $altura < self::ALTURA_MINIMA) {
-            return "{$largura} × {$altura} px: abaixo do mínimo de ".self::LARGURA_MINIMA.' × '.self::ALTURA_MINIMA.' px. Substitua por uma foto maior ou desfaça o recorte.';
+        if (! self::atendeMinimo($largura, $altura)) {
+            return "{$largura} × {$altura} px: abaixo do mínimo de ".self::rotuloMinimo($largura, $altura).'. Substitua por uma foto maior ou desfaça o recorte.';
         }
 
         return null;

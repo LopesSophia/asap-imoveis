@@ -18,7 +18,8 @@ use Illuminate\Support\Str;
  *
  * O motor escolhe um enquadramento que destaca outra área da foto (com
  * detalhe, longe do centro e, se a outra foto do par já foi recortada, longe
- * do recorte dela), sempre com pelo menos 800 × 600 px. O recorte vira a
+ * do recorte dela), sempre com pelo menos 800 × 600 px na horizontal ou
+ * 600 × 800 px na vertical (mesma orientação da foto). O recorte vira a
  * versão ativa na hora; o captador pode reajustar (sempre a partir da mesma
  * base, nunca recortando o recorte) ou desfazer (volta à versão anterior).
  * O arquivo original nunca é alterado. Não há limite de recortes.
@@ -63,7 +64,7 @@ class RecorteFotoService
             $sugestoes = $this->sugestoes($imagem, $evitar);
             if ($sugestoes === []) {
                 throw new RecorteFotoException(
-                    "A foto tem {$largura} × {$altura} px: não cabe um recorte diferente com pelo menos ".MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA.' px. Mantivemos a foto como está; o melhor é substituí-la.',
+                    "A foto tem {$largura} × {$altura} px: não cabe um recorte diferente com pelo menos ".MetadadosFoto::rotuloMinimo($largura, $altura).'. Mantivemos a foto como está; o melhor é substituí-la.',
                     semRecorteAdequado: true,
                 );
             }
@@ -158,7 +159,7 @@ class RecorteFotoService
     /**
      * Enquadramentos candidatos, do melhor para o pior, sem repetir áreas
      * quase iguais. Vazio quando a foto é pequena demais para recortar
-     * mantendo 800 × 600 px.
+     * mantendo o mínimo da orientação (800 × 600 ou 600 × 800 px).
      *
      * @param  array{x: float, y: float, largura: float, altura: float}|null  $evitar
      * @return array<int, array{x: int, y: int, largura: int, altura: int}>
@@ -167,7 +168,9 @@ class RecorteFotoService
     {
         $largura = imagesx($imagem);
         $altura = imagesy($imagem);
-        $escalaMinima = max(MetadadosFoto::LARGURA_MINIMA / $largura, MetadadosFoto::ALTURA_MINIMA / $altura);
+        // Sugestões mantêm a orientação da foto: 800 × 600 na horizontal, 600 × 800 na vertical.
+        $minimo = MetadadosFoto::minimoPara($largura, $altura);
+        $escalaMinima = max($minimo['largura'] / $largura, $minimo['altura'] / $altura);
 
         if ($escalaMinima > self::ESCALA_MAXIMA) {
             return [];
@@ -186,8 +189,8 @@ class RecorteFotoService
 
         $candidatos = [];
         foreach ($escalas as $escala) {
-            $w = max(MetadadosFoto::LARGURA_MINIMA, (int) ceil($largura * $escala));
-            $h = max(MetadadosFoto::ALTURA_MINIMA, (int) ceil($altura * $escala));
+            $w = max($minimo['largura'], (int) ceil($largura * $escala));
+            $h = max($minimo['altura'], (int) ceil($altura * $escala));
             $w = min($w, $largura);
             $h = min($h, $altura);
 
@@ -244,9 +247,10 @@ class RecorteFotoService
         $janela['largura'] = min($janela['largura'], $largura - $janela['x']);
         $janela['altura'] = min($janela['altura'], $altura - $janela['y']);
 
-        if ($janela['largura'] < MetadadosFoto::LARGURA_MINIMA || $janela['altura'] < MetadadosFoto::ALTURA_MINIMA) {
+        if (! MetadadosFoto::atendeMinimo($janela['largura'], $janela['altura'])) {
             throw new RecorteFotoException(
-                "O recorte ficou com {$janela['largura']} × {$janela['altura']} px. Ele precisa ter pelo menos ".MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA.' px.'
+                "O recorte ficou com {$janela['largura']} × {$janela['altura']} px. Ele precisa ter pelo menos ".MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA.' px na horizontal ou '
+                .MetadadosFoto::ALTURA_MINIMA.' × '.MetadadosFoto::LARGURA_MINIMA.' px na vertical.'
             );
         }
 

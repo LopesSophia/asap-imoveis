@@ -280,7 +280,12 @@ class EntregaFotosTest extends TestCase
 
         $this->postJson($url, ['x' => 0, 'y' => 0, 'largura' => 700, 'altura' => 500])
             ->assertStatus(422)
-            ->assertJsonFragment(['message' => 'O recorte ficou com 700 × 500 px. Ele precisa ter pelo menos 800 × 600 px.']);
+            ->assertJsonFragment(['message' => 'O recorte ficou com 700 × 500 px. Ele precisa ter pelo menos 800 × 600 px na horizontal ou 600 × 800 px na vertical.']);
+
+        // Recorte vertical de uma foto horizontal: vale o mínimo vertical (600 × 800).
+        $vertical = $this->postJson($url, ['x' => 300, 'y' => 0, 'largura' => 900, 'altura' => 1200])->assertOk()->json();
+        $this->assertSame(['largura' => 900, 'altura' => 1200], array_intersect_key($vertical['recorte'], array_flip(['largura', 'altura'])));
+        $this->postJson($url, ['x' => 0, 'y' => 0, 'largura' => 590, 'altura' => 900])->assertStatus(422);
 
         // Sem limite de recortes por foto ou imóvel.
         foreach (range(2, 7) as $n) {
@@ -453,19 +458,20 @@ class EntregaFotosTest extends TestCase
         // Download individual: versão ativa, nome com o formato real.
         $baixado = $this->get("/api/imoveis-staging/{$staging->id}/fotos/{$f1->id}/download")->assertOk();
         $this->assertStringContainsString('attachment', $baixado->headers->get('Content-Disposition'));
-        $this->assertStringContainsString('foto-01.jpg', $baixado->headers->get('Content-Disposition'));
+        // Mesmo nome do arquivo no ZIP (fotos-para-prontos/01-CAPA.jpg).
+        $this->assertStringContainsString("imovel-{$staging->id}-01-CAPA.jpg", $baixado->headers->get('Content-Disposition'));
         $this->assertSame(Storage::disk('local')->get($recorte->caminho_arquivo_editado), file_get_contents($baixado->getFile()->getPathname()));
 
         $png = $this->get("/api/imoveis-staging/{$staging->id}/fotos/{$f2->id}/download")->assertOk();
         $this->assertSame('image/png', $png->headers->get('Content-Type'));
-        $this->assertStringContainsString('foto-02.png', $png->headers->get('Content-Disposition'));
+        $this->assertStringContainsString("imovel-{$staging->id}-02-foto.png", $png->headers->get('Content-Disposition'));
         $this->assertSame(ImagemLocal::FORMATO_PNG, ImagemLocal::formatoReal(file_get_contents($png->getFile()->getPathname())));
 
         // Menor que 800 × 600: baixa a cópia 800 × 600 gerada pelo sistema.
         $ampliada = $this->get("/api/imoveis-staging/{$staging->id}/fotos/{$pequena->id}/download")->assertOk();
         $bytesAmpliada = file_get_contents($ampliada->getFile()->getPathname());
         $this->assertSame(['largura' => 800, 'altura' => 600], ImagemLocal::dimensoes($bytesAmpliada));
-        $this->assertStringContainsString('foto-04.jpg', $ampliada->headers->get('Content-Disposition'));
+        $this->assertStringContainsString("imovel-{$staging->id}-04-foto.jpg", $ampliada->headers->get('Content-Disposition'));
 
         // ZIP: mesmas versões ativas; a pequena entra pela cópia ampliada.
         $lista = collect(app(PacoteProntosService::class)->montarListaDeArquivos($staging->fresh()))->pluck('origem', 'destino');
@@ -475,10 +481,11 @@ class EntregaFotosTest extends TestCase
         $this->assertSame($bytesAmpliada, Storage::disk('local')->get($lista['fotos-para-prontos/04-foto.jpg']));
         $this->assertFalse($lista->has('precisam-de-ajuste/foto-04.jpg'));
 
-        $texto = app(PacoteProntosService::class)->montarSecoes($staging->fresh())['fotos'];
-        $this->assertStringContainsString('4 foto(s) pronta(s)', $texto);
-        $this->assertStringContainsString('faltam 21', $texto);
-        $this->assertStringNotContainsString('Precisam de ajuste', $texto);
+        $texto = app(PacoteProntosService::class)->montarTextoCompleto($staging->fresh());
+        $this->assertStringContainsString('Fotos: 4 pronta(s) de 4 · mínimo 25', $texto);
+        $this->assertStringContainsString('Foto 01: 01-CAPA.jpg', $texto);
+        $this->assertStringContainsString('Foto 04: 04-foto.jpg · 800 × 600 px', $texto);
+        $this->assertStringNotContainsString('Precisa de ajuste', $texto);
 
         if (class_exists(\ZipArchive::class)) {
             $resposta = $this->get("/api/imoveis-staging/{$staging->id}/pacote-prontos.zip")->assertOk();

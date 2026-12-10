@@ -523,7 +523,7 @@ class ConsolidacaoEditorialStaging18Test extends TestCase
         $texto = app(PacoteProntosService::class)->montarTextoCompleto($imovel->fresh());
         $api = $this->getJson("/api/imoveis-staging/{$imovel->id}/pacote-prontos")->assertOk()->json();
 
-        foreach ([$texto, $api['texto_completo'], $api['secoes']['anuncio']] as $publico) {
+        foreach ([$texto, $api['texto_completo'], json_encode($api['relatorio'], JSON_UNESCAPED_UNICODE)] as $publico) {
             $this->assertStringNotContainsString('Observações úteis', $publico);
             $this->assertStringNotContainsString('id=', $publico);
             $this->assertStringNotContainsString('Titanium', $publico);

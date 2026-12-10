@@ -248,6 +248,11 @@ test('etapa lembrada é respeitada só quando coerente com o backend', () => {
     assert.equal(R.etapaParaRestaurar({ ...STAGING_18, fotos_analisadas_em: null }, 'screen-revisao-final'), 'screen-fotos');
     assert.equal(R.etapaParaRestaurar({ ...STAGING_18, fotos_analisadas_em: null }, null), 'screen-fotos');
     assert.equal(R.etapaParaRestaurar({ ...STAGING_18, status_propagacao: 'pendente' }, 'screen-fotos'), 'screen-sucesso');
+    // Revisar fotos (antes do relatório final) e a volta do relatório para ela.
+    assert.equal(R.etapaParaRestaurar(STAGING_18, 'screen-revisar-fotos'), 'screen-revisar-fotos');
+    assert.equal(R.etapaParaRestaurar({ ...STAGING_18, fotos_analisadas_em: null }, 'screen-revisar-fotos'), 'screen-fotos');
+    assert.equal(R.etapaParaRestaurar({ ...STAGING_18, status_propagacao: 'pendente' }, 'screen-revisar-fotos'), 'screen-revisar-fotos');
+    assert.equal(R.etapaParaRestaurar({ ...STAGING_18, status_propagacao: 'pendente' }, 'screen-revisao-final'), 'screen-sucesso');
 });
 
 // ---------------------------------------------------------------------

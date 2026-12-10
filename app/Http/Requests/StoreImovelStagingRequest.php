@@ -96,6 +96,7 @@ class StoreImovelStagingRequest extends FormRequest
             'vagas_cobertura' => ['nullable', 'in:coberta,descoberta,mista'],
 
             'valor' => ['nullable', 'numeric'],
+            'valor_locacao' => ['nullable', 'numeric', 'min:0'],
             'condominio' => ['nullable', 'numeric'],
             'iptu' => ['nullable', 'numeric'],
             'iptu_isento' => ['boolean'],

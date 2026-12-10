@@ -336,29 +336,37 @@
             padding-bottom: 24px;
         }
         .entrega-caixa .botoes { justify-content: center; }
-        .secao-entrega {
-            width: 100%;
-            text-align: left;
-            border: 1px solid var(--cinza-borda);
-            border-radius: 8px;
-            padding: 10px 12px;
-        }
-        .secao-entrega-cabecalho {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-        .secao-entrega-cabecalho h3 { margin: 0; font-size: 14px; }
-        .secao-entrega-cabecalho button { font-size: 12px; padding: 4px 10px; }
-        .secao-entrega-texto {
-            white-space: pre-wrap;
-            word-break: break-word;
-            font-family: inherit;
-            font-size: 13px;
-            color: var(--texto-suave);
-            margin: 8px 0 0;
-        }
+        /* Relatório final: etapas → blocos → linhas → campos (ordem do Prontos). */
+        .relatorio-prontos { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 14px; }
+        .indice-etapas { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+        .indice-etapas a { font-size: 12px; padding: 4px 10px; border: 1px solid var(--cinza-borda); border-radius: 999px; color: var(--marca-escura); text-decoration: none; }
+        .relatorio-etapa > h3 { margin: 0 0 8px; font-size: 16px; }
+        .relatorio-bloco { border: 1px solid var(--cinza-borda); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+        .relatorio-bloco > h4 { margin: 0 0 8px; font-size: 14px; }
+        .relatorio-linha { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--cinza-borda); }
+        .relatorio-linha:first-of-type { border-top: 0; }
+        .relatorio-campo { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+        .relatorio-campo.area-texto { flex-basis: 100%; }
+        .relatorio-rotulo { font-weight: 600; font-size: 12px; color: var(--texto-suave); }
+        .relatorio-valor { white-space: pre-wrap; word-break: break-word; }
+        .relatorio-acao { font-size: 12px; color: var(--marca-escura); }
+        .relatorio-campo.preencher .relatorio-acao { color: #9a3412; }
+        .relatorio-campo .btn-copiar-valor { align-self: flex-start; font-size: 12px; padding: 3px 10px; }
+        .galeria-entrega { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 8px; }
+        .galeria-entrega figure { margin: 0; font-size: 12px; border: 1px solid var(--cinza-borda); border-radius: 6px; padding: 6px; }
+        .galeria-entrega figure.capa { border: 2px solid var(--azul); }
+        .galeria-entrega img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #f3f4f6; border-radius: 4px; display: block; }
+        .galeria-entrega a { color: var(--marca-escura); font-weight: 600; }
+        .grade-revisar { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+        /* Cartão com a foto (4:3, inteira) e, abaixo, as informações e ações. */
+        #grade-revisar-fotos .thumb { aspect-ratio: auto; display: flex; flex-direction: column; background: #fff; }
+        #grade-revisar-fotos .thumb img { height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #f3f4f6; }
+        #grade-revisar-fotos .thumb .numero-foto { top: 4px; right: 4px; bottom: auto; }
+        #grade-revisar-fotos .info-foto { font-size: 11px; color: var(--texto-suave); padding: 4px 6px; }
+        #grade-revisar-fotos .acoes-revisar { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 6px; }
+        #grade-revisar-fotos .acoes-revisar button { font-size: 11px; padding: 3px 8px; }
+        #grade-revisar-fotos .thumb.precisa-ajuste { border: 2px solid #ea580c; }
+        .previa-foto img { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; }
 
         .grade-fotos {
             display: grid;
@@ -1208,8 +1216,14 @@
 
             <div class="linha-3">
                 <div class="campo">
-                    <label for="valor">Valor (R$)</label>
+                    <label for="valor" id="rotulo-valor">Valor (R$)</label>
                     <input type="number" step="0.01" min="0" id="valor" data-field>
+                </div>
+                {{-- Venda e locação: cada valor no seu campo (e no seu bloco do relatório). --}}
+                <div class="campo" id="campo-valor_locacao" hidden>
+                    <label for="valor_locacao">Valor da locação (R$)</label>
+                    <input type="number" step="0.01" min="0" id="valor_locacao" data-field>
+                    <div class="erro-msg" id="erro-valor_locacao"></div>
                 </div>
                 <div class="campo">
                     <label for="condominio">Condomínio</label>
@@ -1412,9 +1426,36 @@
 
             <div class="botoes">
                 <button type="button" class="secundario" id="btn-revisao-final-voltar">Voltar</button>
-                <button type="button" class="primario" id="btn-concluir">Concluir cadastro</button>
+                <button type="button" class="primario" id="btn-ir-revisar-fotos">Revisar fotos</button>
             </div>
         </section>
+
+        {{-- 5. REVISAR FOTOS (antes do relatório final): a versão FINAL de cada
+             foto — a mesma do download e do ZIP. Recorte, prévia, desfazer e
+             capa são os já existentes; tudo é salvo na hora. --}}
+        <section id="screen-revisar-fotos" class="screen">
+            <h2 style="margin:0">Revisar fotos</h2>
+            <p class="dica" style="margin:0;color:var(--texto-suave);font-size:13px">Confira a versão final de cada foto. Recorte, desfaça o recorte e escolha a capa: as alterações ficam salvas e entram no relatório e no ZIP. Fotos aceitas: JPG ou PNG com pelo menos 800 × 600 px na horizontal ou 600 × 800 px na vertical; as menores são ampliadas automaticamente, sem alterar o original.</p>
+            <p class="resumo-fotos" id="resumo-revisar-fotos" role="status"></p>
+            <div class="lista-ajuste" id="lista-ajuste-revisar-fotos"></div>
+            <div class="grade-fotos grade-revisar" id="grade-revisar-fotos"></div>
+            <div class="status-fotos" id="status-revisar-fotos" role="status" aria-live="polite"></div>
+            <div class="banner-erro" id="banner-erro-revisar-fotos"></div>
+            <div class="botoes">
+                <button type="button" class="secundario" id="btn-revisar-fotos-voltar">Voltar</button>
+                <button type="button" class="primario" id="btn-concluir">Gerar relatório final</button>
+            </div>
+        </section>
+
+        {{-- Prévia da versão final de uma foto (mesmo arquivo do download). --}}
+        <div class="overlay-edicao" id="overlay-previa-foto">
+            <div class="painel-edicao-foto painel-largo previa-foto">
+                <button type="button" class="fechar-painel" id="btn-fechar-previa" title="Fechar">×</button>
+                <h3 id="titulo-previa-foto">Prévia</h3>
+                <img id="img-previa-foto" alt="Versão final da foto">
+                <p id="texto-previa-foto" style="font-size:12px;color:var(--texto-suave)"></p>
+            </div>
+        </div>
 
         {{-- Edição opcional de foto (remoção de itens temporários via Gemini):
              sugestão -> seleção explícita -> geração assíncrona (polling) ->
@@ -1484,7 +1525,7 @@
                     <img id="img-resultado-recorte" alt="Resultado do recorte">
                     <span id="texto-resultado-recorte"></span>
                 </div>
-                <p style="font-size:12px;color:var(--texto-suave);margin:4px 0 8px">Para reajustar, arraste a área clara ou puxe os cantos. O recorte nunca fica menor que 800 × 600 px.</p>
+                <p style="font-size:12px;color:var(--texto-suave);margin:4px 0 8px">Para reajustar, arraste a área clara ou puxe os cantos. O recorte nunca fica menor que 800 × 600 px na horizontal ou 600 × 800 px na vertical.</p>
                 <div class="seletor-area" id="area-recorte">
                     <img id="img-base-recorte" alt="Foto inteira para reajustar o recorte">
                 </div>
@@ -1498,83 +1539,30 @@
             </div>
         </div>
 
-        {{-- SUCESSO --}}
-        {{-- Não existe integração com o Prontos nesta versão — esta tela
-             organiza o cadastro pronto para o corretor copiar/baixar e
-             lançar manualmente. Nunca cadastra proprietário nem cria
-             qualquer campo relacionado (fica para a integração futura com o
-             Portal do Corretor). --}}
+        {{-- RELATÓRIO FINAL --}}
+        {{-- Não existe integração com o Prontos nesta versão: o relatório segue
+             o formulário do Prontos de cima para baixo (e, em cada linha, da
+             esquerda para a direita) para o corretor lançar manualmente. A
+             tela e o cadastro-prontos.txt do ZIP vêm da MESMA estrutura
+             (RelatorioProntosService). Dados do proprietário não ficam no
+             ASAP: aparecem como "Preencher no Prontos". --}}
         <section id="screen-sucesso" class="screen">
             <div class="entrega-caixa">
                 <div class="sucesso-icone">✓</div>
                 <h2>Cadastro preparado para o Prontos</h2>
-                <p style="color: var(--texto-suave)">Copie os dados abaixo ou baixe o pacote completo para lançar manualmente no Prontos.</p>
+                <p style="color: var(--texto-suave)">Siga o formulário do Prontos de cima para baixo e, em cada linha, da esquerda para a direita. "Copiar valor" aparece só onde há um valor para colar.</p>
 
                 <div class="botoes">
                     <button type="button" class="primario" id="btn-copiar-tudo">Copiar todos os dados</button>
                     <button type="button" class="secundario" id="btn-baixar-zip">Baixar pacote (ZIP)</button>
+                    <button type="button" class="secundario" id="btn-voltar-revisar-fotos">Voltar à revisão de fotos</button>
+                    <button type="button" class="secundario" id="btn-atualizar-relatorio">Atualizar relatório</button>
                 </div>
-                <div class="status-fotos" id="status-pacote-prontos"></div>
+                <a id="link-gerenciar-links" href="#" hidden>Gerenciar vídeos e tour virtual deste imóvel</a>
+                <div class="status-fotos" id="status-pacote-prontos" role="status" aria-live="polite"></div>
 
-                {{-- Versões finais (ativas) prontas para o Prontos: JPG/PNG
-                     de pelo menos 800 × 600 px, conferidos no servidor; as
-                     menores saem ampliadas em 800 × 600 px pelo sistema. --}}
-                <div class="entrega-fotos" id="entrega-fotos" hidden>
-                    <p class="resumo-fotos" id="resumo-entrega-fotos"></p>
-                    <div class="lista-ajuste" id="lista-ajuste-entrega"></div>
-                    <details>
-                        <summary>Baixar fotos uma a uma</summary>
-                        <div class="lista-download" id="lista-download-fotos"></div>
-                    </details>
-                </div>
-
-                <div class="secao-entrega" data-secao="identificacao">
-                    <div class="secao-entrega-cabecalho">
-                        <h3>1. Identificação e localização</h3>
-                        <button type="button" class="secundario btn-copiar-secao">Copiar</button>
-                    </div>
-                    <pre class="secao-entrega-texto" id="texto-secao-identificacao"></pre>
-                </div>
-
-                <div class="secao-entrega" data-secao="medidas">
-                    <div class="secao-entrega-cabecalho">
-                        <h3>2. Medidas e características</h3>
-                        <button type="button" class="secundario btn-copiar-secao">Copiar</button>
-                    </div>
-                    <pre class="secao-entrega-texto" id="texto-secao-medidas"></pre>
-                </div>
-
-                <div class="secao-entrega" data-secao="negocio">
-                    <div class="secao-entrega-cabecalho">
-                        <h3>3. Tipo de negócio</h3>
-                        <button type="button" class="secundario btn-copiar-secao">Copiar</button>
-                    </div>
-                    <pre class="secao-entrega-texto" id="texto-secao-negocio"></pre>
-                </div>
-
-                <div class="secao-entrega" data-secao="adicionais">
-                    <div class="secao-entrega-cabecalho">
-                        <h3>4. Informações adicionais</h3>
-                        <button type="button" class="secundario btn-copiar-secao">Copiar</button>
-                    </div>
-                    <pre class="secao-entrega-texto" id="texto-secao-adicionais"></pre>
-                </div>
-
-                <div class="secao-entrega" data-secao="anuncio">
-                    <div class="secao-entrega-cabecalho">
-                        <h3>5. Conteúdo do anúncio</h3>
-                        <button type="button" class="secundario btn-copiar-secao">Copiar</button>
-                    </div>
-                    <pre class="secao-entrega-texto" id="texto-secao-anuncio"></pre>
-                </div>
-
-                <div class="secao-entrega" data-secao="fotos">
-                    <div class="secao-entrega-cabecalho">
-                        <h3>6. Fotos</h3>
-                        <button type="button" class="secundario btn-copiar-secao">Copiar</button>
-                    </div>
-                    <pre class="secao-entrega-texto" id="texto-secao-fotos"></pre>
-                </div>
+                <nav class="indice-etapas" id="indice-etapas" aria-label="Etapas do formulário do Prontos"></nav>
+                <div class="relatorio-prontos" id="relatorio-prontos"></div>
 
                 <button type="button" class="primario" id="btn-novo-cadastro">Novo cadastro</button>
             </div>
@@ -1706,6 +1694,7 @@
                 'screen-revisao': 2,
                 'screen-fotos': 3,
                 'screen-revisao-final': 3,
+                'screen-revisar-fotos': 3,
                 'screen-sucesso': 3,
             };
             const ativo = passos[id] || 1;
@@ -1840,6 +1829,16 @@
             atualizarDestaqueVazios();
         }
 
+        // Rótulo do valor conforme a negociação; "Venda e locação" mostra os dois campos.
+        function atualizarCamposValor() {
+            const negociacao = document.getElementById('negociacao').value;
+            document.getElementById('rotulo-valor').textContent = negociacao === 'locacao'
+                ? 'Valor da locação (R$)'
+                : (negociacao === 'venda' || negociacao === 'venda_e_locacao' ? 'Valor de venda (R$)' : 'Valor (R$)');
+            document.getElementById('campo-valor_locacao').hidden = negociacao !== 'venda_e_locacao';
+        }
+        document.getElementById('negociacao').addEventListener('change', atualizarCamposValor);
+
         function preencherRevisaoComDados(dados, origem = 'rascunho') {
             definirValor('endereco_informado', dados.endereco_informado || (origem === 'rascunho' ? montarEnderecoCompleto(dados) : ''));
             definirValor('tipo_imovel', dados.tipo_imovel);
@@ -1864,6 +1863,8 @@
             definirValor('vagas', dados.vagas);
             definirValor('vagas_cobertura', dados.vagas_cobertura);
             definirValor('valor', dados.valor);
+            definirValor('valor_locacao', dados.valor_locacao);
+            atualizarCamposValor();
             definirValor('condominio', dados.condominio);
             if (dados.iptu_isento) {
                 aplicarIptuIsento(true);
@@ -2195,6 +2196,8 @@
                 vagas_cobertura: valorTexto('vagas_cobertura'),
 
                 valor: valorNumero('valor'),
+                // Só existe em "venda e locação"; nos outros casos o valor único fica em "valor".
+                valor_locacao: valorTexto('negociacao') === 'venda_e_locacao' ? valorNumero('valor_locacao') : null,
                 condominio: valorNumero('condominio'),
                 iptu: valorNumero('iptu'),
                 iptu_isento: document.getElementById('iptu_isento').checked,
@@ -2536,6 +2539,8 @@
         function fecharEditorRecorte() {
             document.getElementById('overlay-recorte').classList.remove('active');
             if (seletorRecorte) { seletorRecorte.destruir(); seletorRecorte = null; }
+            // Na revisão de fotos: a grade passa a mostrar a nova versão final.
+            if (document.getElementById('screen-revisar-fotos').classList.contains('active')) carregarRevisarFotos();
         }
         document.getElementById('btn-concluir-recorte').addEventListener('click', fecharEditorRecorte);
         document.getElementById('btn-fechar-recorte').addEventListener('click', fecharEditorRecorte);
@@ -3816,7 +3821,7 @@
             }
         });
 
-        // ---- 5. Revisão final -> 6. Concluir cadastro ----
+        // ---- 5. Revisão final -> Revisar fotos -> Relatório final ----
         // O polling da descrição NÃO para ao voltar: se o job concluir
         // enquanto o corretor está em outra etapa, o texto já está no campo
         // quando ele retornar à revisão final.
@@ -3826,43 +3831,195 @@
             }
         });
 
-        document.getElementById('btn-concluir').addEventListener('click', async () => {
-            const btn = document.getElementById('btn-concluir');
+        // Erros de validação do salvamento viram mensagens nos campos.
+        async function salvarParaAvancar() {
+            try {
+                await salvarRascunho();
+            } catch (e) {
+                if (e.resposta && e.resposta.status === 422) {
+                    const dadosErro = await e.resposta.json();
+                    Object.entries(dadosErro.errors || {}).forEach(([campo, mensagens]) => {
+                        const el = document.getElementById('erro-' + campo);
+                        if (el) el.textContent = mensagens.join(' ');
+                    });
+                    throw new Error(dadosErro.message || 'Corrija os campos destacados antes de continuar.');
+                }
+                throw new Error('Não foi possível salvar os dados. Tente novamente.');
+            }
+        }
+
+        // Revisão final -> Revisar fotos (antes de gerar o relatório).
+        document.getElementById('btn-ir-revisar-fotos').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-ir-revisar-fotos');
             const bannerFinal = document.getElementById('banner-erro-final');
             limparErros();
             bannerFinal.classList.remove('active');
 
-            // Descrição vazia nunca conclui (o backend também recusa) —
-            // nem a conclusão substitui a geração da descrição.
+            // Descrição vazia nunca conclui (o backend também recusa).
             if (regenerandoDescricao) {
-                bannerFinal.textContent = 'Aguarde a geração da descrição terminar antes de concluir.';
+                bannerFinal.textContent = 'Aguarde a geração da descrição terminar antes de continuar.';
                 bannerFinal.classList.add('active');
                 return;
             }
             if (!AsapRascunho.podeConcluir(document.getElementById('descricao_gerada').value)) {
                 document.getElementById('erro-descricao_gerada').textContent = 'A descrição é obrigatória para concluir o cadastro.';
-                bannerFinal.textContent = 'A descrição está vazia. Gere ou escreva a descrição antes de concluir.';
+                bannerFinal.textContent = 'A descrição está vazia. Gere ou escreva a descrição antes de continuar.';
                 bannerFinal.classList.add('active');
                 return;
             }
 
             btn.disabled = true;
-            btn.textContent = 'Concluindo...';
+            try {
+                await salvarParaAvancar();
+                mostrarTela('screen-revisar-fotos');
+                carregarRevisarFotos();
+            } catch (e) {
+                bannerFinal.textContent = e.message || 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+                bannerFinal.classList.add('active');
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('btn-revisar-fotos-voltar').addEventListener('click', () => {
+            mostrarTela('screen-revisao-final');
+        });
+
+        // ---- Revisar fotos: versão final de cada foto (mesma do download/ZIP) ----
+        let dadosRevisarFotos = null;
+
+        async function buscarDadosEntrega() {
+            const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/pacote-prontos`, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+            if (!resposta.ok) throw new Error('pacote_prontos_falhou');
+            return resposta.json();
+        }
+
+        async function carregarRevisarFotos() {
+            const status = document.getElementById('status-revisar-fotos');
+            status.textContent = 'Carregando fotos...';
+            try {
+                dadosRevisarFotos = await buscarDadosEntrega();
+                renderizarRevisarFotos(dadosRevisarFotos.fotos);
+                status.textContent = '';
+            } catch (e) {
+                status.textContent = 'Não foi possível carregar as fotos. Tente novamente.';
+            }
+        }
+
+        function textoVersao(versao) {
+            return versao === 'recorte' ? 'recortada' : (versao === 'remocao' ? 'editada' : 'original');
+        }
+
+        function renderizarRevisarFotos(fotos) {
+            const resumo = AsapFotos.resumoContagem({
+                total: fotos.total, minimo: fotos.minimo, prontas: fotos.prontas, faltam: fotos.faltam,
+                foraDoPadrao: (fotos.pendentes || []).length,
+            });
+            const resumoEl = document.getElementById('resumo-revisar-fotos');
+            resumoEl.textContent = resumo.detalhe;
+            resumoEl.classList.toggle('resumo-ok', resumo.ok);
+            resumoEl.classList.toggle('resumo-baixo', !resumo.ok);
+            document.getElementById('lista-ajuste-revisar-fotos').innerHTML = (fotos.pendentes || [])
+                .map(p => `<p>Foto ${p.numero}: ${escaparHtml(p.motivo)}</p>`).join('');
+
+            const todas = [
+                ...fotos.itens.map(item => ({ ...item, numero: item.numero_revisao, pronta: true })),
+                ...(fotos.pendentes || []).map(p => ({ id: p.id, numero: p.numero, url: p.url, versao: p.versao, pronta: false, motivo: p.motivo })),
+            ].sort((a, b) => a.numero - b.numero);
+
+            const grade = document.getElementById('grade-revisar-fotos');
+            grade.innerHTML = todas.map(f => `
+                <div class="thumb${f.capa ? ' capa-ativa' : ''}${f.pronta ? '' : ' precisa-ajuste'}" data-foto-id="${f.id}" data-numero="${f.numero}">
+                    <img src="${escaparHtml(f.url)}" alt="Foto ${f.numero} — versão final" loading="lazy">
+                    <span class="numero-foto">Foto ${f.numero}</span>
+                    <div class="selos-capa"><span class="selo-capa">Capa</span></div>
+                    <div class="info-foto">${f.pronta
+                        ? `${escaparHtml(f.arquivo)} · ${f.largura} × ${f.altura} px · ${textoVersao(f.versao)}${f.ajustada ? ' · ampliada' : ''}`
+                        : `Precisa de ajuste: ${escaparHtml(f.motivo)}`}</div>
+                    <div class="acoes-revisar">
+                        <button type="button" class="secundario" data-acao="ver">Ver</button>
+                        ${f.capa || !f.pronta ? '' : '<button type="button" class="secundario" data-acao="capa">Definir capa</button>'}
+                        ${f.versao === 'recorte'
+                            ? '<button type="button" class="secundario" data-acao="reajustar">Reajustar recorte</button><button type="button" class="secundario" data-acao="desfazer">Desfazer recorte</button>'
+                            : '<button type="button" class="secundario" data-acao="recortar">Recortar</button>'}
+                    </div>
+                </div>`).join('');
+
+            grade.querySelectorAll('.thumb').forEach(thumb => {
+                const foto = todas.find(f => String(f.id) === thumb.dataset.fotoId);
+                thumb.querySelectorAll('[data-acao]').forEach(botao => botao.addEventListener('click', () => acaoRevisarFoto(botao.dataset.acao, foto, botao)));
+            });
+        }
+
+        async function acaoRevisarFoto(acao, foto, botao) {
+            const status = document.getElementById('status-revisar-fotos');
+            if (acao === 'ver') {
+                document.getElementById('titulo-previa-foto').textContent = `Foto ${foto.numero}`;
+                document.getElementById('img-previa-foto').src = foto.url;
+                document.getElementById('texto-previa-foto').textContent = foto.pronta
+                    ? `Versão final: ${foto.arquivo}, ${foto.largura} × ${foto.altura} px (${textoVersao(foto.versao)}). É o mesmo arquivo do download e do ZIP.`
+                    : `Precisa de ajuste: ${foto.motivo}`;
+                document.getElementById('overlay-previa-foto').classList.add('active');
+                return;
+            }
+            if (acao === 'recortar') { await cortarFoto(foto.id, null, botao, status); return; }
+            if (acao === 'reajustar') { await reabrirRecorte(foto.id); return; }
+
+            botao.disabled = true;
+            try {
+                if (acao === 'desfazer') {
+                    const resposta = await fetch(urlFoto(foto.id, '/recorte'), { method: 'DELETE', headers: { 'Accept': 'application/json' } });
+                    const dados = await resposta.json().catch(() => ({}));
+                    if (!resposta.ok) throw new Error(dados.message || 'Não foi possível desfazer o recorte.');
+                    aplicarRecorteNaTela({ foto: dados.foto, recortada: false, recorte: null, revisao: dados.revisao });
+                    status.textContent = `Recorte da foto ${foto.numero} desfeito.`;
+                } else if (acao === 'capa') {
+                    const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/foto-capa`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({ foto_id: foto.id }),
+                    });
+                    const dados = await resposta.json().catch(() => ({}));
+                    if (!resposta.ok) throw new Error(dados.message || 'Não foi possível definir a capa.');
+                    fotoCapaId = dados.foto_capa_id;
+                    atualizarBadgesCapa();
+                    status.textContent = `Foto ${foto.numero} definida como capa.`;
+                }
+                await carregarRevisarFotos();
+            } catch (e) {
+                status.textContent = e.message;
+            } finally {
+                botao.disabled = false;
+            }
+        }
+
+        document.getElementById('btn-fechar-previa').addEventListener('click', () => {
+            document.getElementById('overlay-previa-foto').classList.remove('active');
+        });
+
+        // Revisar fotos -> Gerar relatório final (mesmas validações de antes no servidor).
+        document.getElementById('btn-concluir').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-concluir');
+            const banner = document.getElementById('banner-erro-revisar-fotos');
+            limparErros();
+            banner.classList.remove('active');
+
+            if (regenerandoDescricao) {
+                banner.textContent = 'Aguarde a geração da descrição terminar antes de gerar o relatório.';
+                banner.classList.add('active');
+                return;
+            }
+            if (!AsapRascunho.podeConcluir(document.getElementById('descricao_gerada').value)) {
+                banner.textContent = 'A descrição está vazia. Volte à etapa anterior e gere ou escreva a descrição.';
+                banner.classList.add('active');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Gerando relatório...';
 
             try {
-                try {
-                    await salvarRascunho();
-                } catch (e) {
-                    if (e.resposta && e.resposta.status === 422) {
-                        const dadosErro = await e.resposta.json();
-                        Object.entries(dadosErro.errors || {}).forEach(([campo, mensagens]) => {
-                            const el = document.getElementById('erro-' + campo);
-                            if (el) el.textContent = mensagens.join(' ');
-                        });
-                        throw new Error(dadosErro.message || 'Corrija os campos destacados antes de concluir.');
-                    }
-                    throw new Error('Não foi possível salvar os dados. Tente novamente.');
-                }
+                await salvarParaAvancar();
 
                 const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/finalizar`, {
                     method: 'POST',
@@ -3874,82 +4031,97 @@
                     pararPollingDescricao();
                     pollingRegeneracao.parar();
                     // Concluído: F5 nesta tela (URL ?staging=N) ainda mostra
-                    // o pacote, mas abrir /asap de novo começa um cadastro novo.
+                    // o relatório, mas abrir /asap de novo começa um cadastro novo.
                     AsapRascunho.esquecerRascunhoAtivo(armazenamentoLocal, imovelStagingId);
                     mostrarTela('screen-sucesso');
                     carregarPacoteProntos();
                     return;
                 }
 
-                throw new Error(dados.message || ('Erro inesperado ao concluir o cadastro (status ' + resposta.status + ').'));
+                throw new Error(dados.message || ('Erro inesperado ao gerar o relatório (status ' + resposta.status + ').'));
             } catch (e) {
-                bannerFinal.textContent = e.message || 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
-                bannerFinal.classList.add('active');
+                banner.textContent = e.message || 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+                banner.classList.add('active');
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Concluir cadastro';
+                btn.textContent = 'Gerar relatório final';
             }
         });
 
-        // ---- Tela de entrega: pacote para o Prontos (sem integração real) ----
-        // Busca o MESMO texto formatado usado dentro do ZIP (fonte única de
-        // verdade no backend — PacoteProntosService) e preenche as 6 seções.
-        const SECOES_PACOTE_PRONTOS = ['identificacao', 'medidas', 'negocio', 'adicionais', 'anuncio', 'fotos'];
+        // ---- Relatório final (sem integração real com o Prontos) ----
+        // Renderiza a MESMA estrutura que gera o cadastro-prontos.txt do ZIP
+        // (RelatorioProntosService): etapas → blocos → linhas → campos.
         let textoCompletoPacoteProntos = '';
 
         async function carregarPacoteProntos() {
             const status = document.getElementById('status-pacote-prontos');
-            status.textContent = 'Carregando dados do pacote...';
+            status.textContent = 'Carregando o relatório...';
 
             try {
-                const resposta = await fetch(`${URL_IMOVEIS_STAGING}/${imovelStagingId}/pacote-prontos`, {
-                    headers: { 'Accept': 'application/json' },
-                });
-
-                if (!resposta.ok) throw new Error('pacote_prontos_falhou');
-
-                const dados = await resposta.json();
+                const dados = await buscarDadosEntrega();
                 textoCompletoPacoteProntos = dados.texto_completo || '';
-
-                SECOES_PACOTE_PRONTOS.forEach(secao => {
-                    const el = document.getElementById(`texto-secao-${secao}`);
-                    if (el) el.textContent = (dados.secoes && dados.secoes[secao]) || '';
-                });
-                renderizarEntregaFotos(dados.fotos);
-
+                renderizarRelatorio(dados);
+                const link = document.getElementById('link-gerenciar-links');
+                link.hidden = !dados.url_gerenciar_links;
+                if (dados.url_gerenciar_links) link.href = dados.url_gerenciar_links;
                 status.textContent = '';
             } catch (e) {
-                status.textContent = 'Não foi possível carregar os dados do pacote. Tente recarregar a página.';
+                status.textContent = 'Não foi possível carregar o relatório. Tente recarregar a página.';
             }
         }
 
-        // Fotos prontas (versão ativa conferida no servidor) com download
-        // individual; as fora do padrão aparecem com o ajuste necessário.
-        function renderizarEntregaFotos(fotos) {
-            const bloco = document.getElementById('entrega-fotos');
-            if (!fotos || !Array.isArray(fotos.itens)) { bloco.hidden = true; return; }
-            bloco.hidden = false;
+        function htmlCampo(campo) {
+            const preencher = campo.acao && campo.acao.startsWith('Preencher no Prontos');
+            const classes = ['relatorio-campo', `tipo-${campo.tipo}`];
+            if (campo.tipo === 'area_texto' || (campo.valor && campo.valor.length > 120)) classes.push('area-texto');
+            if (preencher) classes.push('preencher');
+            const rotuloCopiar = campo.tipo === 'link' ? 'Copiar link' : 'Copiar valor';
+            return `<div class="${classes.join(' ')}" data-rotulo="${escaparHtml(campo.rotulo)}">
+                <span class="relatorio-rotulo">${escaparHtml(campo.rotulo)}</span>
+                ${campo.valor !== null ? `<span class="relatorio-valor">${campo.tipo === 'link'
+                    ? `<a href="${escaparHtml(campo.valor)}" target="_blank" rel="noopener noreferrer">${escaparHtml(campo.valor)}</a>`
+                    : escaparHtml(campo.valor)}</span>` : ''}
+                ${campo.acao ? `<span class="relatorio-acao">${escaparHtml(campo.acao)}</span>` : ''}
+                ${campo.copiar !== null ? `<button type="button" class="secundario btn-copiar-valor" data-copiar="${escaparHtml(campo.copiar)}">${rotuloCopiar}</button>` : ''}
+            </div>`;
+        }
 
-            const resumo = AsapFotos.resumoContagem({
-                total: fotos.total, minimo: fotos.minimo, prontas: fotos.prontas, faltam: fotos.faltam,
-                foraDoPadrao: (fotos.fora_do_padrao || []).length,
+        function htmlGaleriaEntrega(fotos) {
+            return `<div class="galeria-entrega" id="galeria-entrega">${fotos.itens.map(item => `
+                <figure class="${item.capa ? 'capa' : ''}" data-foto-id="${item.id}" data-arquivo="${escaparHtml(item.arquivo)}">
+                    <img src="${escaparHtml(item.url)}" alt="Foto ${item.numero_entrega}${item.capa ? ' (capa)' : ''}" loading="lazy">
+                    <strong>${String(item.numero_entrega).padStart(2, '0')}${item.capa ? ' · Capa' : ''}</strong><br>
+                    ${escaparHtml(item.arquivo)} · ${item.largura} × ${item.altura} px<br>
+                    Legenda: ${escaparHtml(item.legenda || 'não disponível')} · Categoria: ${escaparHtml(item.categoria || 'não disponível')}<br>
+                    <a href="${escaparHtml(item.url_download)}" download>Baixar</a>
+                </figure>`).join('')}</div>`;
+        }
+
+        function renderizarRelatorio(dados) {
+            const etapas = (dados.relatorio && dados.relatorio.etapas) || [];
+            document.getElementById('indice-etapas').innerHTML = etapas
+                .map(e => `<a href="#etapa-prontos-${e.numero}">${e.numero}. ${escaparHtml(e.titulo)}</a>`).join('');
+
+            document.getElementById('relatorio-prontos').innerHTML = etapas.map(etapa => `
+                <section class="relatorio-etapa" id="etapa-prontos-${etapa.numero}">
+                    <h3>${etapa.numero}. ${escaparHtml(etapa.titulo)}</h3>
+                    ${etapa.blocos.map(bloco => {
+                        // Fotos: a primeira linha (resumo) e as pendências como campos;
+                        // as prontas como galeria (mesmos arquivos, ordem e nomes do ZIP).
+                        const linhas = bloco.titulo === 'Fotos'
+                            ? bloco.linhas.filter(l => !/^Foto \d{2}$/.test(l[0].rotulo))
+                            : bloco.linhas;
+                        return `<div class="relatorio-bloco" data-bloco="${escaparHtml(bloco.titulo)}">
+                            <h4>${escaparHtml(bloco.titulo)}</h4>
+                            ${linhas.map((linha, i) => `<div class="relatorio-linha">${linha.map(htmlCampo).join('')}</div>${bloco.titulo === 'Fotos' && i === 0 ? htmlGaleriaEntrega(dados.fotos) : ''}`).join('')}
+                        </div>`;
+                    }).join('')}
+                </section>`).join('');
+
+            document.querySelectorAll('#relatorio-prontos .btn-copiar-valor').forEach(botao => {
+                botao.addEventListener('click', () => copiarTexto(botao.dataset.copiar, document.getElementById('status-pacote-prontos'),
+                    `${botao.closest('.relatorio-campo').dataset.rotulo}: copiado.`));
             });
-            const resumoEl = document.getElementById('resumo-entrega-fotos');
-            resumoEl.textContent = resumo.detalhe;
-            resumoEl.classList.toggle('resumo-ok', resumo.ok);
-            resumoEl.classList.toggle('resumo-baixo', !resumo.ok);
-
-            document.getElementById('lista-ajuste-entrega').innerHTML = (fotos.fora_do_padrao || [])
-                .map(item => `<p>${escaparHtml(item.mensagem)}</p>`).join('');
-
-            document.getElementById('lista-download-fotos').innerHTML = fotos.itens
-                .filter(item => !item.problema)
-                .map(item => `
-                    <figure>
-                        <img src="${item.url}" alt="Foto ${item.numero}" loading="lazy">
-                        Foto ${item.numero}${item.versao === 'recorte' ? ' · recortada' : (item.versao === 'remocao' ? ' · editada' : '')}${item.ajustada ? ' · ampliada para 800 × 600' : ''}<br>
-                        <a href="${item.url_download}" download>Baixar</a>
-                    </figure>`).join('');
         }
 
         async function copiarTexto(texto, elementoStatus, mensagemSucesso) {
@@ -3966,22 +4138,21 @@
             }
         }
 
-        document.querySelectorAll('.btn-copiar-secao').forEach(botao => {
-            botao.addEventListener('click', () => {
-                const secaoEl = botao.closest('.secao-entrega');
-                const texto = secaoEl.querySelector('.secao-entrega-texto').textContent;
-                copiarTexto(texto, document.getElementById('status-pacote-prontos'), 'Seção copiada.');
-            });
-        });
-
         document.getElementById('btn-copiar-tudo').addEventListener('click', () => {
             copiarTexto(textoCompletoPacoteProntos, document.getElementById('status-pacote-prontos'), 'Todos os dados foram copiados.');
         });
 
         document.getElementById('btn-baixar-zip').addEventListener('click', () => {
-            // Download simples via navegação — o backend já manda
-            // Content-Disposition: attachment, o navegador salva o arquivo.
+            // Gerado na hora: sempre com as alterações salvas.
             window.location.href = `${URL_IMOVEIS_STAGING}/${imovelStagingId}/pacote-prontos.zip`;
+        });
+
+        document.getElementById('btn-atualizar-relatorio').addEventListener('click', carregarPacoteProntos);
+
+        // Voltar à revisão: o que for salvo lá entra no relatório e no ZIP ao gerar de novo.
+        document.getElementById('btn-voltar-revisar-fotos').addEventListener('click', () => {
+            mostrarTela('screen-revisar-fotos');
+            carregarRevisarFotos();
         });
 
         // ---- Novo cadastro ----
@@ -4024,11 +4195,9 @@
             document.getElementById('grade-fotos-upload').innerHTML = '';
             document.getElementById('grade-fotos').innerHTML = '';
             document.getElementById('legenda-capa').textContent = '';
-            SECOES_PACOTE_PRONTOS.forEach(secao => {
-                const el = document.getElementById(`texto-secao-${secao}`);
-                if (el) el.textContent = '';
-            });
             textoCompletoPacoteProntos = '';
+            dadosRevisarFotos = null;
+            document.getElementById('banner-erro-revisar-fotos').classList.remove('active');
             document.getElementById('status-pacote-prontos').textContent = '';
             imovelStagingId = null;
             totalFotos = 0;
@@ -4039,7 +4208,9 @@
             document.getElementById('lista-fora-do-padrao').innerHTML = '';
             document.getElementById('lista-duplicidades').innerHTML = '';
             document.getElementById('painel-duplicidades').hidden = true;
-            document.getElementById('entrega-fotos').hidden = true;
+            document.getElementById('relatorio-prontos').innerHTML = '';
+            document.getElementById('indice-etapas').innerHTML = '';
+            document.getElementById('grade-revisar-fotos').innerHTML = '';
             atualizarOpcoesSubtipo('');
             atualizarDestaqueVazios();
             mostrarTela('screen-captura');
@@ -4148,6 +4319,8 @@
                 if (plano.etapa === 'screen-sucesso') {
                     AsapRascunho.esquecerRascunhoAtivo(armazenamentoLocal, imovelStagingId);
                     carregarPacoteProntos();
+                } else if (plano.etapa === 'screen-revisar-fotos') {
+                    carregarRevisarFotos();
                 }
             } finally {
                 restaurandoRascunho = false;

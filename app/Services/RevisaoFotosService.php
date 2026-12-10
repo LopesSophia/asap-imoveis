@@ -12,8 +12,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Situação das fotos de um imóvel para a entrega: quantas estão prontas
- * (JPG/PNG de pelo menos 800 × 600 px na versão ativa, ou a cópia 800 × 600 px
- * que o sistema gera para as menores), quantas faltam para
+ * (JPG/PNG de pelo menos 800 × 600 px na horizontal ou 600 × 800 px na
+ * vertical, ou a cópia no tamanho mínimo que o sistema gera para as menores), quantas faltam para
  * o mínimo do tipo, quais precisam de ajuste e quais parecem duplicadas.
  *
  * Tudo local, sem IA: duplicata exata pela assinatura do arquivo (SHA-256);
@@ -55,8 +55,10 @@ class RevisaoFotosService
             ->map(fn (array $item) => [
                 'foto_id' => $item['foto']->id,
                 'numero' => $item['numero'],
+                'largura' => $item['entrega']['largura'],
+                'altura' => $item['entrega']['altura'],
                 'mensagem' => "Foto {$item['numero']}: {$item['meta']['largura']} × {$item['meta']['altura']} px — será entregue ampliada em "
-                    .MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA.' px (foto inteira, com borda neutra se a proporção for diferente).',
+                    ."{$item['entrega']['largura']} × {$item['entrega']['altura']} px (foto inteira, com borda neutra se a proporção for diferente).",
             ])
             ->values()
             ->all();
@@ -102,6 +104,7 @@ class RevisaoFotosService
                     'meta' => $foto->metadadosAtivos(),
                     'problema' => $entrega['problema'],
                     'ajustada' => $entrega['ajustada'],
+                    'entrega' => $entrega,
                 ];
             });
     }

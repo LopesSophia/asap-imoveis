@@ -10,6 +10,7 @@ use App\Models\ImovelStagingFotoEdicao;
 use App\Services\RecorteFotoService;
 use App\Services\RevisaoFotosService;
 use App\Services\EntregaFotoService;
+use App\Services\PacoteProntosService;
 use App\Support\ArmazenamentoFotos;
 use App\Support\ImagemLocal;
 use App\Support\MetadadosFoto;
@@ -179,28 +180,33 @@ class ImovelStagingFotoRevisaoController extends Controller
      * Se a versão ativa for menor, entrega a cópia 800 × 600 px gerada pelo
      * sistema — o mesmo arquivo que vai no ZIP.
      */
-    public function download(ImovelStaging $imovelStaging, ImovelStagingFoto $foto): BinaryFileResponse|JsonResponse
+    public function download(Request $request, ImovelStaging $imovelStaging, ImovelStagingFoto $foto, PacoteProntosService $pacote): BinaryFileResponse|JsonResponse
     {
         $this->garantirPertencimento($imovelStaging, $foto);
 
-        $numero = $imovelStaging->fotos()->where('ordem', '<', $foto->ordem)->count() + 1;
-        $entrega = $foto->entrega();
+        $entrega = $pacote->fotosDeEntrega($imovelStaging);
+        $item = collect($entrega['prontas'])->first(fn (array $i) => (int) $i['foto']->id === (int) $foto->id);
 
-        if ($entrega['problema'] !== null) {
-            return response()->json(['message' => "Foto {$numero} precisa de ajuste: {$entrega['problema']}"], 422);
+        if ($item === null) {
+            $pendente = collect($entrega['pendentes'])->first(fn (array $i) => (int) $i['foto']->id === (int) $foto->id);
+            abort_if($pendente === null, 404);
+
+            return response()->json(['message' => "Foto {$pendente['numero_revisao']} precisa de ajuste: {$pendente['problema']}"], 422);
         }
 
-        $absoluto = ArmazenamentoFotos::caminhoAbsoluto($entrega['caminho']);
+        $absoluto = ArmazenamentoFotos::caminhoAbsoluto($item['entrega']['caminho']);
         abort_if($absoluto === null, 404);
 
-        $formato = $entrega['formato'];
-        $nome = sprintf('imovel-%d-foto-%02d.%s', $imovelStaging->id, $numero, $formato);
+        $formato = $item['entrega']['formato'];
+        // Mesmo nome do arquivo no ZIP (fotos-para-prontos/NN-...), com o imóvel na frente.
+        $nome = sprintf('imovel-%d-%s', $imovelStaging->id, $item['nome']);
 
         $resposta = new BinaryFileResponse($absoluto, 200, [
             'Content-Type' => $formato === ImagemLocal::FORMATO_PNG ? 'image/png' : 'image/jpeg',
             'X-Content-Type-Options' => 'nosniff',
         ], false);
-        $resposta->setContentDisposition('attachment', $nome);
+        // ?visualizar=1: a galeria do relatório mostra exatamente este arquivo.
+        $resposta->setContentDisposition($request->boolean('visualizar') ? 'inline' : 'attachment', $nome);
         $resposta->headers->addCacheControlDirective('no-store');
 
         return $resposta;
@@ -224,7 +230,8 @@ class ImovelStagingFotoRevisaoController extends Controller
                 : $foto->url_original,
             'base_largura' => $metaBase['largura'] ?? null,
             'base_altura' => $metaBase['altura'] ?? null,
-            'minimo' => ['largura' => MetadadosFoto::LARGURA_MINIMA, 'altura' => MetadadosFoto::ALTURA_MINIMA],
+            // Mínimo na orientação da base (o servidor também aceita a outra orientação).
+            'minimo' => MetadadosFoto::minimoPara((int) ($metaBase['largura'] ?? 0), (int) ($metaBase['altura'] ?? 0)),
         ];
     }
 

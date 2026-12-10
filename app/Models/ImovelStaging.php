@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
     'salas',
     'vagas',
     'valor',
+    'valor_locacao',
     'condominio',
     'iptu',
     'iptu_isento',
@@ -277,6 +278,7 @@ class ImovelStaging extends Model
             'metragem' => 'decimal:2',
             'area_total' => 'decimal:2',
             'valor' => 'decimal:2',
+            'valor_locacao' => 'decimal:2',
             'condominio' => 'decimal:2',
             'iptu' => 'decimal:2',
             'sem_numero' => 'boolean',
@@ -424,6 +426,12 @@ class ImovelStaging extends Model
     public function fotos(): HasMany
     {
         return $this->hasMany(ImovelStagingFoto::class)->orderBy('ordem');
+    }
+
+    /** Vídeos e tour virtual (cadastrados pelo administrador), na ordem definida. */
+    public function links(): HasMany
+    {
+        return $this->hasMany(ImovelStagingLink::class)->orderBy('ordem')->orderBy('id');
     }
 
     /**

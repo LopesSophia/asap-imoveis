@@ -133,24 +133,41 @@ class FotoPequenaEntregaTest extends TestCase
         $this->assertSame([640, 480], [$foto->fresh()->largura, $foto->fresh()->altura]);
     }
 
-    public function test_foto_vertical_pequena_png_ganha_borda_neutra_nas_laterais(): void
+    public function test_foto_vertical_pequena_png_sai_em_600x800_com_borda_neutra_nas_laterais(): void
     {
         $staging = $this->staging();
         $foto = $this->enviar($staging, 'vertical.png', $this->bytesSolido(300, 500, [200, 30, 30], 'png'));
 
         $baixado = $this->baixar($staging, $foto);
         $this->assertSame(ImagemLocal::FORMATO_PNG, ImagemLocal::formatoReal($baixado));
-        $this->assertSame(['largura' => 800, 'altura' => 600], ImagemLocal::dimensoes($baixado));
+        // Vertical: mínimo do Prontos na vertical (600 × 800), na mesma orientação.
+        $this->assertSame(['largura' => 600, 'altura' => 800], ImagemLocal::dimensoes($baixado));
 
-        // 300×500 → 360×600 centralizada: foto inteira no meio, cinza nas laterais.
-        $this->assertCorProxima([200, 30, 30], $this->pixel($baixado, 400, 300));
-        $this->assertCorProxima([200, 30, 30], $this->pixel($baixado, 400, 2));
-        $this->assertCorProxima([200, 30, 30], $this->pixel($baixado, 400, 597));
-        $this->assertCorProxima([240, 240, 240], $this->pixel($baixado, 100, 300), 0);
-        $this->assertCorProxima([240, 240, 240], $this->pixel($baixado, 700, 300), 0);
+        // 300×500 → 480×800 centralizada: foto inteira no meio, cinza nas laterais.
+        $this->assertCorProxima([200, 30, 30], $this->pixel($baixado, 300, 400));
+        $this->assertCorProxima([200, 30, 30], $this->pixel($baixado, 300, 2));
+        $this->assertCorProxima([200, 30, 30], $this->pixel($baixado, 300, 797));
+        $this->assertCorProxima([240, 240, 240], $this->pixel($baixado, 20, 400), 0);
+        $this->assertCorProxima([240, 240, 240], $this->pixel($baixado, 580, 400), 0);
 
         $zip = $this->arquivosDoPacote($staging);
         $this->assertSame($baixado, $zip['fotos-para-prontos/01-CAPA.png']);
+    }
+
+    public function test_foto_vertical_no_minimo_vertical_vai_como_esta(): void
+    {
+        $staging = $this->staging();
+        $original = $this->bytesJpg(600, 800, 9);
+        $foto = $this->enviar($staging, 'vertical.jpg', $original);
+
+        $this->assertNull($foto->fresh()->problemaEntrega());
+        $this->assertFalse($foto->fresh()->entrega()['ajustada']);
+        $this->assertSame($original, $this->baixar($staging, $foto));
+
+        // Vertical abaixo do mínimo vertical (590 × 800): ampliada para 600 × 800.
+        $menor = $this->enviar($staging, 'vertical-menor.jpg', $this->bytesJpg(590, 800, 10));
+        $this->assertTrue($menor->fresh()->entrega()['ajustada']);
+        $this->assertSame(['largura' => 600, 'altura' => 800], ImagemLocal::dimensoes($this->baixar($staging, $menor)));
     }
 
     public function test_foto_larga_com_altura_abaixo_do_minimo_ganha_borda_em_cima_e_embaixo(): void
@@ -240,15 +257,15 @@ class FotoPequenaEntregaTest extends TestCase
         $this->assertSame($pequena->id, $revisao['ajustadas'][0]['foto_id']);
         $this->assertStringContainsString('Foto 13: 700 × 500 px', $revisao['ajustadas'][0]['mensagem']);
 
-        $dados = $this->getJson("/api/imoveis-staging/{$staging->id}/pacote-prontos")->assertOk()->json('fotos.itens');
-        $item = collect($dados)->firstWhere('id', $pequena->id);
+        $fotos = $this->getJson("/api/imoveis-staging/{$staging->id}/pacote-prontos")->assertOk()->json('fotos');
+        $item = collect($fotos['itens'])->firstWhere('id', $pequena->id);
         $this->assertTrue($item['ajustada']);
-        $this->assertNull($item['problema']);
+        $this->assertSame([800, 600], [$item['largura'], $item['altura']]);
+        $this->assertSame([], $fotos['pendentes']);
 
-        $texto = app(PacoteProntosService::class)->montarSecoes($staging->fresh())['fotos'];
-        $this->assertStringContainsString('13 foto(s) pronta(s)', $texto);
-        $this->assertStringContainsString('(atingido)', $texto);
-        $this->assertStringContainsString('1 delas eram menores e foram ampliadas automaticamente para 800 × 600 px', $texto);
+        $texto = app(PacoteProntosService::class)->montarTextoCompleto($staging->fresh());
+        $this->assertStringContainsString('Fotos: 13 pronta(s) de 13 · mínimo 13', $texto);
+        $this->assertStringContainsString('Foto 13: 13-foto.jpg · 800 × 600 px', $texto);
 
         // Conclusão: o mínimo não bloqueia mais (o próximo requisito é a análise das fotos).
         $this->postJson("/api/imoveis-staging/{$staging->id}/finalizar")

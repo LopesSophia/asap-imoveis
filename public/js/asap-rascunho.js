@@ -12,7 +12,7 @@
     const STATUS_EM_ANDAMENTO = ['pendente', 'processando'];
     const CHAVE_ID_ATIVO = 'asap.imovelStagingId';
     const PREFIXO_CHAVE_ETAPA = 'asap.etapa.';
-    const ETAPAS_VALIDAS = ['screen-captura', 'screen-revisao', 'screen-fotos', 'screen-revisao-final', 'screen-sucesso'];
+    const ETAPAS_VALIDAS = ['screen-captura', 'screen-revisao', 'screen-fotos', 'screen-revisao-final', 'screen-revisar-fotos', 'screen-sucesso'];
 
     function comoTexto(valor) {
         if (valor === null || valor === undefined) return '';
@@ -298,17 +298,20 @@
      * etapa de fotos).
      */
     function etapaParaRestaurar(staging, etapaLembrada) {
-        if (staging.status_propagacao && staging.status_propagacao !== 'rascunho') {
-            return 'screen-sucesso';
-        }
-
         const analisado = !!staging.fotos_analisadas_em;
+
+        // Relatório já gerado: reabre nele, salvo se o corretor voltou à
+        // revisão de fotos para ajustar algo (depois gera o relatório de novo).
+        if (staging.status_propagacao && staging.status_propagacao !== 'rascunho') {
+            return etapaLembrada === 'screen-revisar-fotos' && analisado ? 'screen-revisar-fotos' : 'screen-sucesso';
+        }
 
         // A captura (texto livre) não é persistida — um rascunho que já
         // existe reabre, no mínimo, na revisão dos dados.
         if (etapaLembrada === 'screen-captura' || etapaLembrada === 'screen-revisao') return 'screen-revisao';
         if (etapaLembrada === 'screen-fotos') return 'screen-fotos';
         if (etapaLembrada === 'screen-revisao-final' && analisado) return 'screen-revisao-final';
+        if (etapaLembrada === 'screen-revisar-fotos' && analisado) return 'screen-revisar-fotos';
 
         return analisado ? 'screen-revisao-final' : 'screen-fotos';
     }

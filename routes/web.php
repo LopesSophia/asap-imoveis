@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\DispositivoCorretorController;
+use App\Http\Controllers\Admin\ImovelLinkController;
 use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\FotoArquivoController;
@@ -44,6 +45,14 @@ Route::middleware('acesso.autorizado')->group(function () {
         Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
         Route::get('/usuarios/{usuario}/senha', [UsuarioController::class, 'editarSenha'])->whereNumber('usuario')->name('usuarios.senha.edit');
         Route::post('/usuarios/{usuario}/senha', [UsuarioController::class, 'redefinirSenha'])->whereNumber('usuario')->name('usuarios.senha.update');
+        // Vídeos e tour virtual por imóvel: cadastro, seleção para o relatório e ordem.
+        Route::get('/imoveis', [ImovelLinkController::class, 'imoveis'])->name('imoveis.index');
+        Route::get('/imoveis/{imovel}/links', [ImovelLinkController::class, 'index'])->whereNumber('imovel')->name('imoveis.links.index');
+        Route::post('/imoveis/{imovel}/links', [ImovelLinkController::class, 'store'])->whereNumber('imovel')->name('imoveis.links.store');
+        Route::put('/imoveis/{imovel}/links/{link}', [ImovelLinkController::class, 'update'])->whereNumber(['imovel', 'link'])->name('imoveis.links.update');
+        Route::post('/imoveis/{imovel}/links/{link}/selecao', [ImovelLinkController::class, 'selecao'])->whereNumber(['imovel', 'link'])->name('imoveis.links.selecao');
+        Route::post('/imoveis/{imovel}/links/{link}/mover', [ImovelLinkController::class, 'mover'])->whereNumber(['imovel', 'link'])->name('imoveis.links.mover');
+        Route::delete('/imoveis/{imovel}/links/{link}', [ImovelLinkController::class, 'destroy'])->whereNumber(['imovel', 'link'])->name('imoveis.links.destroy');
         Route::post('/dispositivos/{dispositivo}/aprovar', [DispositivoCorretorController::class, 'aprovar'])->whereNumber('dispositivo')->name('dispositivos.aprovar');
         Route::post('/dispositivos/{dispositivo}/recusar', [DispositivoCorretorController::class, 'recusar'])->whereNumber('dispositivo')->name('dispositivos.recusar');
         Route::post('/dispositivos/{dispositivo}/revogar', [DispositivoCorretorController::class, 'revogar'])->whereNumber('dispositivo')->name('dispositivos.revogar');

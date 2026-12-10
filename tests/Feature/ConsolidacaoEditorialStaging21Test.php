@@ -517,7 +517,7 @@ class ConsolidacaoEditorialStaging21Test extends TestCase
         $codigos = array_column($fatos['contradicoes'], 'codigo');
         $this->assertNotContains('mobiliado_semimobiliado', $codigos);
         $this->assertNotContains('condicao_mobilia_divergente', $codigos);
-        $this->assertStringContainsString('Mobiliado: Não', app(PacoteProntosService::class)->montarTextoCompleto($salvo));
+        $this->assertStringContainsString('Imóvel está Mobiliado?: Marque Não (Semimobiliado)', app(PacoteProntosService::class)->montarTextoCompleto($salvo));
     }
 
     public function test_descricao_do_staging_21_salvo_como_semimobiliado_e_enviada_como_semimobiliado(): void

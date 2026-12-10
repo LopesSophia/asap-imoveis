@@ -342,23 +342,21 @@ class CondicaoMobiliaLazerCompletoTest extends TestCase
 
     public function test_pacote_prontos_marca_mobiliado_somente_para_imovel_mobiliado(): void
     {
-        $esperado = ['mobiliado' => 'Sim', 'semimobiliado' => 'Não', 'sem_mobilia' => 'Não'];
+        // Toggle "Imóvel está Mobiliado?" do relatório (tela e TXT): Sim só para mobiliado.
+        $esperado = ['mobiliado' => 'Marque Sim (Mobiliado)', 'semimobiliado' => 'Marque Não (Semimobiliado)', 'sem_mobilia' => 'Marque Não (Sem mobília)'];
         foreach ($esperado as $condicao => $rotulo) {
-            $texto = app(PacoteProntosService::class)->montarSecoes($this->imovel(['condicao_mobilia' => $condicao]))['adicionais'];
-            $this->assertStringContainsString("Mobiliado: {$rotulo}\n", $texto, $condicao);
+            $texto = app(PacoteProntosService::class)->montarTextoCompleto($this->imovel(['condicao_mobilia' => $condicao]));
+            $this->assertStringContainsString("Imóvel está Mobiliado?: {$rotulo}\n", $texto, $condicao);
         }
-        $semi = app(PacoteProntosService::class)->montarSecoes($this->imovel(['condicao_mobilia' => 'semimobiliado']))['adicionais'];
-        $this->assertStringContainsString('Condição da mobília: Semimobiliado', $semi);
 
         // Registro antigo sem condição revisada, mesmo com o booleano legado
         // marcado (ex.: "semi mobiliado" extraído como mobiliado=true), nunca
         // é anunciado como mobiliado.
         $legado = $this->imovel(['observacoes_corretor' => 'Semi mobiliado.']);
         DB::table('imovel_stagings')->where('id', $legado->id)->update(['mobiliado' => true]);
-        $texto = app(PacoteProntosService::class)->montarSecoes($legado->fresh())['adicionais'];
-        $this->assertStringContainsString("Mobiliado: —\n", $texto);
-        $this->assertStringContainsString('Condição da mobília: Não informada (revisar)', $texto);
-        $this->assertStringNotContainsString('Mobiliado: Sim', $texto);
+        $texto = app(PacoteProntosService::class)->montarTextoCompleto($legado->fresh());
+        $this->assertStringContainsString("Imóvel está Mobiliado?: Preencher no Prontos (condição da mobília não revisada no ASAP)\n", $texto);
+        $this->assertStringNotContainsString('Marque Sim (Mobiliado)', $texto);
     }
 
     // ==================================================================

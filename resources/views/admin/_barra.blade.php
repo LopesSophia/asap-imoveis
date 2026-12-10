@@ -2,6 +2,7 @@
 <div class="barra-admin">
     <a href="{{ route('admin.usuarios.create') }}" class="botao" id="btn-criar-usuario">Criar usuário</a>
     <a href="{{ route('admin.usuarios.index') }}" class="botao" id="btn-usuarios">Usuários</a>
+    <a href="{{ route('admin.imoveis.index') }}" class="botao" id="btn-videos-imoveis">Vídeos e tour</a>
     <a href="{{ route('admin.acessos.index') }}" id="btn-liberar-acesso"
        class="botao{{ $qtdPendentes > 0 ? ' laranja' : '' }}"
        data-pendentes="{{ $qtdPendentes }}">Liberar acesso{{ $qtdPendentes > 0 ? ' · '.$qtdPendentes.' '.($qtdPendentes === 1 ? 'pendente' : 'pendentes') : '' }}</a>

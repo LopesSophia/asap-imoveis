@@ -226,26 +226,18 @@ class PacoteProntosTest extends TestCase
 
         $texto = app(PacoteProntosService::class)->montarTextoCompleto($imovelStaging->fresh());
 
-        $posIdentificacao = strpos($texto, 'IDENTIFICAÇÃO E LOCALIZAÇÃO');
-        $posMedidas = strpos($texto, 'MEDIDAS E CARACTERÍSTICAS');
-        $posNegocio = strpos($texto, 'TIPO DE NEGÓCIO');
-        $posAdicionais = strpos($texto, 'INFORMAÇÕES ADICIONAIS');
-        $posAnuncio = strpos($texto, 'CONTEÚDO DO ANÚNCIO');
-        $posFotos = strpos($texto, 'FOTOS');
-
-        foreach ([$posIdentificacao, $posMedidas, $posNegocio, $posAdicionais, $posAnuncio, $posFotos] as $pos) {
+        // Etapas do formulário do Prontos, nesta ordem.
+        $posicoes = array_map(fn ($t) => strpos($texto, $t), ['1. CAPTAÇÃO', '2. CARACTERÍSTICAS', '3. SITES', '4. PROFISSIONAIS', '5. OUTRAS INFORMAÇÕES']);
+        foreach ($posicoes as $pos) {
             $this->assertNotFalse($pos);
         }
-
-        $this->assertLessThan($posMedidas, $posIdentificacao);
-        $this->assertLessThan($posNegocio, $posMedidas);
-        $this->assertLessThan($posAdicionais, $posNegocio);
-        $this->assertLessThan($posAnuncio, $posAdicionais);
-        $this->assertLessThan($posFotos, $posAnuncio);
+        $ordenadas = $posicoes;
+        sort($ordenadas);
+        $this->assertSame($ordenadas, $posicoes);
 
         $this->assertStringContainsString('CEP: 04101-000', $texto);
-        $this->assertStringContainsString('Título de teste', $texto);
-        $this->assertStringContainsString('R$ 650.000,00', $texto);
+        $this->assertStringContainsString('Título para exibição no site/portal: Título de teste', $texto);
+        $this->assertStringContainsString('Valor: R$ 650.000,00', $texto);
     }
 
     public function test_texto_nunca_inclui_edicao_rejeitada_ou_apenas_gerada_na_secao_fotos(): void
@@ -264,16 +256,18 @@ class PacoteProntosTest extends TestCase
 
     // ---- Endpoints ----
 
-    public function test_endpoint_dados_retorna_secoes_e_texto_completo(): void
+    public function test_endpoint_dados_retorna_relatorio_e_texto_completo(): void
     {
         $imovelStaging = $this->criarRascunhoComFotos(1);
 
         $response = $this->getJson("/api/imoveis-staging/{$imovelStaging->id}/pacote-prontos");
 
         $response->assertStatus(200)->assertJsonStructure([
-            'secoes' => ['identificacao', 'medidas', 'negocio', 'adicionais', 'anuncio', 'fotos'],
+            'relatorio' => ['etapas' => [['numero', 'titulo', 'blocos' => [['titulo', 'linhas']]]]],
             'texto_completo',
+            'fotos' => ['total', 'prontas', 'minimo', 'itens', 'pendentes'],
         ]);
+        $this->assertSame(['Captação', 'Características', 'Sites', 'Profissionais', 'Outras Informações'], array_column($response->json('relatorio.etapas'), 'titulo'));
     }
 
     public function test_endpoint_zip_retorna_erro_claro_quando_extensao_zip_indisponivel(): void
@@ -302,30 +296,15 @@ class PacoteProntosTest extends TestCase
         $this->assertStringNotContainsString('O imóvel foi registrado com sucesso.', $html);
     }
 
-    public function test_tela_final_tem_as_seis_secoes_na_ordem_com_botoes_de_copiar_e_baixar_zip(): void
+    public function test_tela_final_tem_relatorio_com_copiar_tudo_zip_e_volta_a_revisao_de_fotos(): void
     {
         $html = $this->get('/asap')->assertStatus(200)->getContent();
 
-        $posIdentificacao = strpos($html, 'data-secao="identificacao"');
-        $posMedidas = strpos($html, 'data-secao="medidas"');
-        $posNegocio = strpos($html, 'data-secao="negocio"');
-        $posAdicionais = strpos($html, 'data-secao="adicionais"');
-        $posAnuncio = strpos($html, 'data-secao="anuncio"');
-        $posFotos = strpos($html, 'data-secao="fotos"');
-
-        foreach ([$posIdentificacao, $posMedidas, $posNegocio, $posAdicionais, $posAnuncio, $posFotos] as $pos) {
-            $this->assertNotFalse($pos);
-        }
-
-        $this->assertLessThan($posMedidas, $posIdentificacao);
-        $this->assertLessThan($posNegocio, $posMedidas);
-        $this->assertLessThan($posAdicionais, $posNegocio);
-        $this->assertLessThan($posAnuncio, $posAdicionais);
-        $this->assertLessThan($posFotos, $posAnuncio);
-
+        $this->assertStringContainsString('id="relatorio-prontos"', $html);
         $this->assertStringContainsString('id="btn-copiar-tudo"', $html);
         $this->assertStringContainsString('id="btn-baixar-zip"', $html);
-        $this->assertStringContainsString('btn-copiar-secao', $html);
+        $this->assertStringContainsString('id="btn-voltar-revisar-fotos"', $html);
+        $this->assertStringContainsString("'Copiar link' : 'Copiar valor'", $html);
     }
 
     /**

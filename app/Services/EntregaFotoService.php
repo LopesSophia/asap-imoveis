@@ -12,9 +12,11 @@ use Throwable;
 /**
  * Arquivo que vai para o Prontos (ZIP e download individual) de cada foto.
  *
- *  - Versão ativa já no padrão (JPG/PNG, pelo menos 800 × 600 px): vai como está.
- *  - Versão ativa JPG/PNG menor que 800 × 600 px: o sistema gera, sem IA,
- *    uma cópia de exatamente 800 × 600 px no mesmo formato (foto inteira,
+ *  - Versão ativa já no padrão (JPG/PNG, pelo menos 800 × 600 px na
+ *    horizontal ou 600 × 800 px na vertical): vai como está.
+ *  - Versão ativa JPG/PNG abaixo do mínimo da sua orientação: o sistema gera,
+ *    sem IA, uma cópia de exatamente 800 × 600 px (horizontal ou quadrada) ou
+ *    600 × 800 px (vertical) no mesmo formato (foto inteira,
  *    ampliada proporcionalmente, sobra preenchida com cinza neutro). A
  *    fonte é a versão ATIVA (original, recorte ou remoção aprovada); o
  *    original e as edições nunca são alterados.
@@ -46,25 +48,26 @@ class EntregaFotoService
             return $this->resultado(null, $meta, false, $problema);
         }
 
-        $destino = $this->caminhoAjustado($foto, $meta);
+        $alvo = MetadadosFoto::minimoPara((int) $meta['largura'], (int) $meta['altura']);
+        $destino = $this->caminhoAjustado($foto, $meta, $alvo);
 
         try {
-            if (! $this->arquivoValido($destino, $meta['formato'])) {
-                $this->gerar($foto, $meta, $destino);
+            if (! $this->arquivoValido($destino, $meta['formato'], $alvo)) {
+                $this->gerar($foto, $meta, $destino, $alvo);
             }
         } catch (Throwable $e) {
-            Log::warning('EntregaFotoService: falha ao preparar a versão 800 × 600.', ['foto_id' => $foto->id, 'erro' => $e->getMessage()]);
+            Log::warning('EntregaFotoService: falha ao preparar a versão no tamanho mínimo.', ['foto_id' => $foto->id, 'erro' => $e->getMessage()]);
             ArmazenamentoFotos::apagar($destino);
 
-            return $this->resultado(null, $meta, false, $this->falha("{$meta['largura']} × {$meta['altura']} px", $e->getMessage()));
+            return $this->resultado(null, $meta, false, $this->falha((int) $meta['largura'], (int) $meta['altura'], $e->getMessage()));
         }
 
         $this->descartarAntigos($foto, $destino);
 
         return $this->resultado($destino, [
             'formato' => $meta['formato'],
-            'largura' => MetadadosFoto::LARGURA_MINIMA,
-            'altura' => MetadadosFoto::ALTURA_MINIMA,
+            'largura' => $alvo['largura'],
+            'altura' => $alvo['altura'],
         ], true, null);
     }
 
@@ -83,7 +86,8 @@ class EntregaFotoService
             && (int) ($meta['altura'] ?? 0) > 0;
     }
 
-    private function caminhoAjustado(ImovelStagingFoto $foto, array $meta): string
+    /** @param  array{largura: int, altura: int}  $alvo */
+    private function caminhoAjustado(ImovelStagingFoto $foto, array $meta, array $alvo): string
     {
         return sprintf(
             '%s/%d/%d-%s-%dx%d.%s',
@@ -91,13 +95,14 @@ class EntregaFotoService
             $foto->imovel_staging_id,
             $foto->id,
             substr((string) $meta['hash_arquivo'], 0, 16),
-            MetadadosFoto::LARGURA_MINIMA,
-            MetadadosFoto::ALTURA_MINIMA,
+            $alvo['largura'],
+            $alvo['altura'],
             $meta['formato']
         );
     }
 
-    private function gerar(ImovelStagingFoto $foto, array $meta, string $destino): void
+    /** @param  array{largura: int, altura: int}  $alvo */
+    private function gerar(ImovelStagingFoto $foto, array $meta, string $destino, array $alvo): void
     {
         $bytes = ArmazenamentoFotos::ler($foto->caminhoAtivo());
         $imagem = $bytes ? ImagemLocal::carregar($bytes) : null;
@@ -105,19 +110,23 @@ class EntregaFotoService
             throw new \RuntimeException('não foi possível abrir a imagem');
         }
 
-        $ajustada = ImagemLocal::encaixarEmTela($imagem, MetadadosFoto::LARGURA_MINIMA, MetadadosFoto::ALTURA_MINIMA, $meta['formato']);
+        $ajustada = ImagemLocal::encaixarEmTela($imagem, $alvo['largura'], $alvo['altura'], $meta['formato']);
 
         if (! ArmazenamentoFotos::gravar($destino, $ajustada)) {
             throw new \RuntimeException('não foi possível gravar o arquivo');
         }
 
-        if (! $this->arquivoValido($destino, $meta['formato'])) {
-            throw new \RuntimeException('o arquivo gerado não ficou em '.MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA.' px');
+        if (! $this->arquivoValido($destino, $meta['formato'], $alvo)) {
+            throw new \RuntimeException("o arquivo gerado não ficou em {$alvo['largura']} × {$alvo['altura']} px");
         }
     }
 
-    /** Arquivo existe, é do formato esperado e tem exatamente 800 × 600 px. */
-    private function arquivoValido(string $caminho, string $formato): bool
+    /**
+     * Arquivo existe, é do formato esperado e tem exatamente o tamanho alvo.
+     *
+     * @param  array{largura: int, altura: int}  $alvo
+     */
+    private function arquivoValido(string $caminho, string $formato, array $alvo): bool
     {
         $bytes = ArmazenamentoFotos::existe($caminho) ? ArmazenamentoFotos::ler($caminho) : null;
         if (! $bytes) {
@@ -127,8 +136,8 @@ class EntregaFotoService
         $dimensoes = ImagemLocal::dimensoes($bytes);
 
         return ImagemLocal::formatoReal($bytes) === $formato
-            && ($dimensoes['largura'] ?? null) === MetadadosFoto::LARGURA_MINIMA
-            && ($dimensoes['altura'] ?? null) === MetadadosFoto::ALTURA_MINIMA
+            && ($dimensoes['largura'] ?? null) === $alvo['largura']
+            && ($dimensoes['altura'] ?? null) === $alvo['altura']
             && ImagemLocal::carregar($bytes) !== null;
     }
 
@@ -143,10 +152,10 @@ class EntregaFotoService
         }
     }
 
-    private function falha(string $dimensoes, string $motivo): string
+    private function falha(int $largura, int $altura, string $motivo): string
     {
-        return "{$dimensoes}: abaixo do mínimo de ".MetadadosFoto::LARGURA_MINIMA.' × '.MetadadosFoto::ALTURA_MINIMA
-            ." px e o sistema não conseguiu preparar a versão ajustada ({$motivo}). Substitua por uma foto maior.";
+        return "{$largura} × {$altura} px: abaixo do mínimo de ".MetadadosFoto::rotuloMinimo($largura, $altura)
+            ." e o sistema não conseguiu preparar a versão ajustada ({$motivo}). Substitua por uma foto maior.";
     }
 
     /**

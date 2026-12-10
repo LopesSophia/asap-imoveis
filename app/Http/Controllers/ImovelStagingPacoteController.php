@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\Exceptions\PacoteProntosException;
 use App\Models\ImovelStaging;
 use App\Services\PacoteProntosService;
-use App\Services\RevisaoFotosService;
+use App\Services\RelatorioProntosService;
+use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -14,32 +15,22 @@ use Throwable;
 class ImovelStagingPacoteController extends Controller
 {
     /**
-     * Texto formatado (por seção + completo) usado pelos botões "copiar" da
-     * tela de entrega — mesma fonte de dados usada dentro do ZIP.
+     * Relatório final na ordem do formulário do Prontos (estrutura para a
+     * tela) e o MESMO conteúdo em texto (o cadastro-prontos.txt do ZIP).
+     * Sempre recalculado: voltar à revisão e salvar algo atualiza tudo.
      */
-    public function dados(ImovelStaging $imovelStaging, PacoteProntosService $service, RevisaoFotosService $revisao): JsonResponse
+    public function dados(Request $request, ImovelStaging $imovelStaging, PacoteProntosService $service, RelatorioProntosService $relatorio): JsonResponse
     {
-        $resumoFotos = $revisao->resumo($imovelStaging);
+        $dados = $relatorio->montar($imovelStaging);
+        $admin = (bool) $request->user()?->ehAdministrador();
 
         return response()->json([
-            'secoes' => $service->montarSecoes($imovelStaging),
-            'texto_completo' => $service->montarTextoCompleto($imovelStaging),
-            // Fotos prontas x mínimo e as que precisam de ajuste, com
-            // download individual da versão ativa de cada foto pronta.
-            'fotos' => [
-                ...collect($resumoFotos)->except('duplicidades')->all(),
-                'itens' => $imovelStaging->fotos()->with(['edicaoAtiva', 'imovelStaging'])->get()->values()
-                    ->map(fn ($foto, $i) => [
-                        'id' => $foto->id,
-                        'numero' => $i + 1,
-                        'url' => $foto->url,
-                        'url_download' => url("/api/imoveis-staging/{$imovelStaging->id}/fotos/{$foto->id}/download"),
-                        'problema' => $foto->entrega()['problema'],
-                        // Menor que 800 × 600: baixa a cópia 800 × 600 gerada pelo sistema.
-                        'ajustada' => $foto->entrega()['ajustada'],
-                        'versao' => $foto->edicaoAtiva?->tipo,
-                    ])->all(),
-            ],
+            'relatorio' => ['etapas' => $dados['etapas']],
+            'texto_completo' => $relatorio->texto($dados),
+            'fotos' => $dados['fotos'],
+            'url_zip' => url("/api/imoveis-staging/{$imovelStaging->id}/pacote-prontos.zip"),
+            // Só o administrador altera vídeos/tour (o servidor também confere).
+            'url_gerenciar_links' => $admin ? route('admin.imoveis.links.index', $imovelStaging) : null,
         ]);
     }
 
