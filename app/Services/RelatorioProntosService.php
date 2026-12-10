@@ -36,27 +36,33 @@ class RelatorioProntosService
     private const UTILIZACOES = ['residencial' => 'Residencial', 'comercial' => 'Comercial'];
 
     /**
-     * Caixas de "opções do imóvel", na ordem do formulário do Prontos
-     * (mesma lista fechada da tela de diferenciais).
+     * Caixas de "opções do imóvel", na ordem do formulário do Prontos (mesma
+     * lista fechada da tela de diferenciais). Serviços é opção do imóvel.
+     * Portaria e Churrasqueira existem aqui E em Detalhes do Condomínio:
+     * cada uma é marcada só no bloco que o dado confirma. Piscina não é
+     * opção do imóvel: vai em Detalhes do Condomínio (Piscina adulto descoberta).
      */
     public const OPCOES_IMOVEL = [
         'armario_embutido' => 'Armário embutido',
         'cozinha_mobiliada' => 'Cozinha mobiliada',
+        'portaria' => 'Portaria',
         'lavabo' => 'Lavabo',
         'churrasqueira' => 'Churrasqueira',
         'garagem' => 'Garagem',
         'quintal' => 'Quintal',
         'dependencia_empregados' => 'Dependência de empregados',
+        'servicos' => 'Serviços',
         'cozinha_americana' => 'Cozinha americana',
-        'piscina' => 'Piscina',
     ];
 
-    /** Itens da lista fechada que são do condomínio (vão em Detalhes do Condomínio). */
-    public const OPCOES_CONDOMINIO = [
-        'portaria' => 'Portaria',
-        // Checkbox "Serviços" do Prontos = serviços do condomínio, nunca "área de serviço".
-        'servicos' => 'Serviços',
-    ];
+    /** Opções que o Prontos tem nos dois blocos (imóvel e condomínio). */
+    public const OPCOES_NOS_DOIS_BLOCOS = ['portaria', 'churrasqueira'];
+
+    public const PISCINA_CONDOMINIO = 'Piscina adulto descoberta';
+
+    public const CONFIRA = 'Confira no Prontos';
+
+    public const PREENCHIMENTO_CORRETOR = 'Preenchimento pelo corretor no Prontos';
 
     /** Itens livres (diferenciais "outros") reconhecidos como do condomínio. */
     private const PADRAO_ITEM_CONDOMINIO = '/\b(academia|fitness|sal[aã]o\s+de\s+(festas?|jogos)|playground|brinquedoteca|quadra|piscina\s+(do\s+condom|coletiva|aquecida\s+do)|sauna|espa[cç]o\s+gourmet|churrasqueira\s+(do\s+condom|coletiva)|portaria|seguran[cç]a|elevador|coworking|biciclet[aá]rio|pet\s*(place|care)|lavanderia\s+coletiva|[aá]rea\s+verde|jardim\s+do\s+condom|condom[ií]nio|gerador|zelador|vaga\s+de\s+visitantes|sal[aã]o\s+de\s+beleza|spa|cinema|espa[cç]o\s+kids|redário|deck|mini\s*mercado)\b/iu';
@@ -89,12 +95,9 @@ class RelatorioProntosService
                     $this->blocoLinks($imovel, ImovelStagingLink::DESTINO_TOUR, 'Tour Virtual', 'Nenhum tour virtual selecionado para este imóvel.'),
                     $this->blocoAnexos($imovel),
                 ]),
-                $this->etapa(4, 'Profissionais', [
-                    $this->bloco('Profissionais', [[$this->campo('Profissionais', 'texto', acao: self::PREENCHER.' (o ASAP não registra os profissionais do imóvel)')]]),
-                ]),
-                $this->etapa(5, 'Outras Informações', [
-                    $this->bloco('Outras Informações', [[$this->campo('Outras Informações', 'texto', acao: self::PREENCHER.' (o ASAP não tem dados para esta etapa)')]]),
-                ]),
+                // Sem dados no ASAP: só o aviso, na tela e no TXT.
+                $this->etapaSoCorretor(4, 'Profissionais'),
+                $this->etapaSoCorretor(5, 'Outras Informações'),
             ],
             'fotos' => $fotos,
         ];
@@ -108,6 +111,9 @@ class RelatorioProntosService
         foreach ($relatorio['etapas'] as $etapa) {
             $saida[] = '';
             $saida[] = "{$etapa['numero']}. ".mb_strtoupper($etapa['titulo']);
+            if (! empty($etapa['aviso'])) {
+                $saida[] = $etapa['aviso'];
+            }
             foreach ($etapa['blocos'] as $bloco) {
                 $saida[] = '';
                 $saida[] = "[{$bloco['titulo']}]";
@@ -327,14 +333,23 @@ class RelatorioProntosService
     private function blocoCaracteristicas(ImovelStaging $i): array
     {
         $selecionados = $i->diferenciais_uniao ?? [];
+        $fatos = app(ConsolidacaoFatosImovelService::class)->consolidar($i);
         // Itens livres JÁ filtrados pela consolidação de fatos (a mesma da
         // descrição): sem observação bruta da análise, id de foto, detalhe
         // técnico ou posse não comprovada.
-        $outros = collect(app(ConsolidacaoFatosImovelService::class)->consolidar($i)['diferenciais_outros'] ?? [])
+        $outros = collect($fatos['diferenciais_outros'] ?? [])
             ->map(fn ($d) => trim((string) (is_array($d) ? ($d['item'] ?? '') : $d)))
             ->filter()->unique()->values();
-        $outrosCondominio = $outros->filter(fn ($t) => preg_match(self::PADRAO_ITEM_CONDOMINIO, $t))->values();
-        $outrosImovel = $outros->reject(fn ($t) => preg_match(self::PADRAO_ITEM_CONDOMINIO, $t))->values();
+        $local = $this->localDasOpcoesNosDoisBlocos($i, $selecionados, $outros, $fatos['lazer_condominio'] ?? []);
+        $piscina = $this->piscina($i, $selecionados, $outros, $fatos['lazer_condominio'] ?? []);
+
+        // Itens livres já representados por uma caixa não se repetem na lista.
+        $representado = '/\b(portaria|churrasqueiras?|piscinas?)\b/iu';
+        $outrosCondominio = $outros->filter(fn ($t) => preg_match(self::PADRAO_ITEM_CONDOMINIO, $t) && ! preg_match($representado, $t))->values();
+        $outrosImovel = $outros->reject(fn ($t) => preg_match(self::PADRAO_ITEM_CONDOMINIO, $t) || preg_match($representado, $t))->values();
+        if ($piscina === 'imovel') {
+            $outrosImovel->push('piscina privativa');
+        }
 
         $linhas = [
             [$this->campoReformado($i)],
@@ -343,7 +358,13 @@ class RelatorioProntosService
 
         $marcar = [];
         foreach (self::OPCOES_IMOVEL as $chave => $rotulo) {
-            if (in_array($chave, $selecionados, true)) {
+            if (in_array($chave, self::OPCOES_NOS_DOIS_BLOCOS, true)) {
+                if (in_array('imovel', $local[$chave], true)) {
+                    $marcar[] = $this->campo($rotulo, 'caixa', acao: 'Marque');
+                } elseif (in_array('confira', $local[$chave], true)) {
+                    $marcar[] = $this->campo($rotulo, 'caixa', acao: self::CONFIRA.': o cadastro não diz se é do imóvel ou do condomínio; marque só no bloco certo');
+                }
+            } elseif (in_array($chave, $selecionados, true)) {
                 $marcar[] = $this->campo($rotulo, 'caixa', acao: 'Marque');
             }
         }
@@ -355,22 +376,92 @@ class RelatorioProntosService
             $linhas[] = [$this->campo('Outros itens do imóvel', 'texto', $lista, null, 'Marque a opção correspondente, se existir no formulário')];
         }
 
-        $condominio = [];
-        foreach (self::OPCOES_CONDOMINIO as $chave => $rotulo) {
-            if (in_array($chave, $selecionados, true)) {
-                $condominio[] = $rotulo;
-            }
-        }
-        $condominio = array_values(array_unique([...$condominio, ...$outrosCondominio->all()]));
-        $linhas[] = [$condominio !== []
-            ? $this->campo('Detalhes do Condomínio', 'lista', implode(', ', $condominio), implode(', ', $condominio), 'Marque/informe estes itens')
-            : $this->campo('Detalhes do Condomínio', 'lista', acao: $i->em_condominio === false ? 'Deixe em branco (não está em condomínio)' : self::PREENCHER)];
-
+        $linhas[] = $this->linhaDetalhesCondominio($i, $local, $piscina, $outrosCondominio);
         $linhas[] = [$this->campo('Tags', 'lista', acao: self::PREENCHER)];
         // Observações do corretor e da análise são internas: não vão para o Texto interno.
         $linhas[] = [$this->campo('Texto interno', 'area_texto', acao: self::PREENCHER.' (o ASAP não tem conteúdo destinado a este campo)')];
 
         return $this->bloco('Características', $linhas);
+    }
+
+    /**
+     * Onde Portaria e Churrasqueira estão confirmadas: 'imovel', 'condominio'
+     * (podem ser as duas, se cada uma tiver o seu dado) ou 'confira' quando
+     * só a caixa foi marcada, sem dizer de quem é.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function localDasOpcoesNosDoisBlocos(ImovelStaging $i, array $selecionados, $outros, array $lazer): array
+    {
+        $local = [];
+        foreach (self::OPCOES_NOS_DOIS_BLOCOS as $chave) {
+            $termo = $chave === 'portaria' ? '/\bportarias?\b/iu' : '/'.ConsolidacaoFatosImovelService::PADROES_LAZER_ESSENCIAL['churrasqueira'].'/iu';
+            $onde = [];
+            if ($i->em_condominio !== false) {
+                $fonte = $lazer['confirmados'][$chave] ?? null;
+                if (in_array($fonte, ['corretor', 'fotos'], true)
+                    || $outros->contains(fn ($t) => preg_match($termo, $t) && preg_match(self::PADRAO_ITEM_CONDOMINIO, $t) && ($chave === 'portaria' || ! preg_match('/\b(privativ|da\s+unidade|do\s+apartamento|na\s+varanda|da\s+casa)/iu', $t)))) {
+                    $onde[] = 'condominio';
+                }
+            }
+            if (in_array($chave, $lazer['privativos_corretor'] ?? [], true)
+                || ($i->em_condominio === false && (in_array($chave, $selecionados, true) || $outros->contains(fn ($t) => preg_match($termo, $t))))
+                || $outros->contains(fn ($t) => preg_match($termo, $t) && preg_match('/\b(privativ|da\s+unidade|do\s+apartamento|na\s+varanda|da\s+casa)/iu', $t))) {
+                $onde[] = 'imovel';
+            }
+            if ($onde === [] && (in_array($chave, $selecionados, true) || isset($lazer['confirmados'][$chave]) || $outros->contains(fn ($t) => preg_match($termo, $t)))) {
+                $onde[] = 'confira';
+            }
+            $local[$chave] = array_values(array_unique($onde));
+        }
+
+        return $local;
+    }
+
+    /**
+     * Piscina: 'adulto_descoberta' (o cadastro diz o tipo), 'confira' (só
+     * "piscina"), 'imovel' (privativa confirmada pelo corretor) ou null.
+     */
+    private function piscina(ImovelStaging $i, array $selecionados, $outros, array $lazer): ?string
+    {
+        $citada = in_array('piscina', $selecionados, true) || isset($lazer['confirmados']['piscina'])
+            || $outros->contains(fn ($t) => preg_match('/\bpiscinas?\b/iu', $t));
+        if (! $citada) {
+            return null;
+        }
+        if (in_array('piscina', $lazer['privativos_corretor'] ?? [], true) || $i->em_condominio === false) {
+            return 'imovel';
+        }
+        $tipo = $outros->contains(fn ($t) => preg_match('/\bpiscinas?\b/iu', $t) && preg_match('/\badult[oa]s?\b/iu', $t) && preg_match('/\bdescobert[oa]s?\b/iu', $t));
+
+        return $tipo ? 'adulto_descoberta' : 'confira';
+    }
+
+    private function linhaDetalhesCondominio(ImovelStaging $i, array $local, ?string $piscina, $outrosCondominio): array
+    {
+        $prefixo = 'Detalhes do Condomínio › ';
+        $campos = [];
+        foreach (self::OPCOES_NOS_DOIS_BLOCOS as $chave) {
+            if (in_array('condominio', $local[$chave], true)) {
+                $campos[] = $this->campo($prefixo.self::OPCOES_IMOVEL[$chave], 'caixa', acao: 'Marque');
+            }
+        }
+        if ($piscina === 'adulto_descoberta') {
+            $campos[] = $this->campo($prefixo.self::PISCINA_CONDOMINIO, 'caixa', acao: 'Marque');
+        } elseif ($piscina === 'confira') {
+            $campos[] = $this->campo($prefixo.'Piscina', 'caixa', acao: self::CONFIRA.': o cadastro só diz "Piscina"; confirme o tipo (ex.: '.self::PISCINA_CONDOMINIO.') e marque a opção certa');
+        }
+        if ($outrosCondominio->isNotEmpty()) {
+            $lista = $outrosCondominio->implode(', ');
+            $campos[] = $this->campo($prefixo.'Outros itens', 'lista', $lista, $lista, 'Marque/informe estes itens');
+        }
+
+        if ($campos === []) {
+            return [$this->campo('Detalhes do Condomínio', 'lista', acao: $i->em_condominio === false ? 'Deixe em branco (não está em condomínio)' : self::PREENCHER)];
+        }
+        $campos[] = $this->campo($prefixo.'Demais opções', 'caixa', acao: 'Deixe desmarcadas');
+
+        return $campos;
     }
 
     private function campoReformado(ImovelStaging $i): array
@@ -525,7 +616,12 @@ class RelatorioProntosService
 
     private function etapa(int $numero, string $titulo, array $blocos): array
     {
-        return ['numero' => $numero, 'titulo' => $titulo, 'blocos' => $blocos];
+        return ['numero' => $numero, 'titulo' => $titulo, 'aviso' => null, 'blocos' => $blocos];
+    }
+
+    private function etapaSoCorretor(int $numero, string $titulo): array
+    {
+        return ['numero' => $numero, 'titulo' => $titulo, 'aviso' => self::PREENCHIMENTO_CORRETOR, 'blocos' => []];
     }
 
     private function bloco(string $titulo, array $linhas): array

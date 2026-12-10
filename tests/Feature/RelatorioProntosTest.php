@@ -39,15 +39,14 @@ class RelatorioProntosTest extends TestCase
         'Condomínio', 'IPTU Mensal', 'Isenção IPTU', 'Chaves', 'Ano de Construção',
         'Nome', 'E-mail', 'Telefone',
         // 2. Características
-        'Imóvel foi Reformado?', 'Imóvel está Mobiliado?', 'Armário embutido', 'Lavabo', 'Demais opções do imóvel',
+        'Imóvel foi Reformado?', 'Imóvel está Mobiliado?', 'Armário embutido', 'Portaria', 'Lavabo', 'Serviços', 'Demais opções do imóvel',
         'Detalhes do Condomínio', 'Tags', 'Texto interno',
         // 3. Sites
         'Descrição do Imóvel para exibição no site', 'Título para exibição no site/portal', 'Site Exclusivo Alto padrão',
         'Não publicar este imóvel nos Portais', 'Não publicar este imóvel no Site Empresa', 'Não publicar o imóvel para outra loja',
         'Fotos', 'Foto 01', 'Fale sobre essa foto', 'Categoria', 'Vídeos', 'Tour Virtual',
         'Autorização de Venda/Locação', 'Administração de locação', 'Matrícula', 'Outros',
-        // 4 e 5
-        'Profissionais', 'Outras Informações',
+        // 4 e 5: sem campos, só o aviso "Preenchimento pelo corretor no Prontos".
     ];
 
     protected function setUp(): void
@@ -315,8 +314,13 @@ class RelatorioProntosTest extends TestCase
         foreach (['Zona de Valor', 'Zona valor para site', 'Torre Única?', 'Torre'] as $rotulo) {
             $this->assertSame('Preencher no Prontos', $this->campo($relatorio, 'Captação', 'Localização', $rotulo)['acao']);
         }
-        $this->assertStringStartsWith('Preencher no Prontos', $this->campo($relatorio, 'Profissionais', 'Profissionais', 'Profissionais')['acao']);
-        $this->assertStringStartsWith('Preencher no Prontos', $this->campo($relatorio, 'Outras Informações', 'Outras Informações', 'Outras Informações')['acao']);
+        foreach ([3 => 'Profissionais', 4 => 'Outras Informações'] as $indice => $titulo) {
+            $etapa = $relatorio['etapas'][$indice];
+            $this->assertSame([$indice + 1, $titulo, 'Preenchimento pelo corretor no Prontos', []], [$etapa['numero'], $etapa['titulo'], $etapa['aviso'], $etapa['blocos']]);
+        }
+        $texto = app(RelatorioProntosService::class)->texto($relatorio);
+        $this->assertStringEndsWith("\n4. PROFISSIONAIS\nPreenchimento pelo corretor no Prontos\n\n5. OUTRAS INFORMAÇÕES\nPreenchimento pelo corretor no Prontos\n", $texto);
+        $this->assertSame('Tags', $this->campo($relatorio, 'Características', 'Características', 'Tags')['rotulo']);
     }
 
     public function test_caracteristicas_do_imovel_e_do_condominio_ficam_separadas_e_texto_interno_nao_recebe_notas(): void
@@ -328,18 +332,70 @@ class RelatorioProntosTest extends TestCase
         $this->assertSame('Marque Não (Semimobiliado)', $this->campo($relatorio, 'Características', 'Características', 'Imóvel está Mobiliado?')['acao']);
         $this->assertSame('Marque', $this->campo($relatorio, 'Características', 'Características', 'Armário embutido')['acao']);
         $this->assertSame('Marque', $this->campo($relatorio, 'Características', 'Características', 'Lavabo')['acao']);
-        // Portaria e Serviços são do condomínio: não aparecem como opção do imóvel.
-        $condominio = $this->campo($relatorio, 'Características', 'Características', 'Detalhes do Condomínio');
-        $this->assertSame('Portaria, Serviços', $condominio['valor']);
-        $rotulos = $this->rotulosDaTela($relatorio);
-        $this->assertNotContains('Portaria', $rotulos);
-        $this->assertNotContains('Serviços', $rotulos);
+        // Serviços é opção do imóvel. Portaria só com a caixa marcada (sem dizer de
+        // quem é): Confira, em um só lugar, sem replicar em Detalhes do Condomínio.
+        $this->assertSame('Marque', $this->campo($relatorio, 'Características', 'Características', 'Serviços')['acao']);
+        $this->assertStringStartsWith('Confira no Prontos', $this->campo($relatorio, 'Características', 'Características', 'Portaria')['acao']);
+        $this->assertSame('Preencher no Prontos', $this->campo($relatorio, 'Características', 'Características', 'Detalhes do Condomínio')['acao']);
+        $this->assertNotContains('Detalhes do Condomínio › Portaria', $this->rotulosDaTela($relatorio));
 
         $interno = $this->campo($relatorio, 'Características', 'Características', 'Texto interno');
         $this->assertNull($interno['valor']);
         $texto = app(PacoteProntosService::class)->montarTextoCompleto($imovel);
         $this->assertStringNotContainsString('Nota interna do corretor', $texto);
         $this->assertStringNotContainsStringIgnoringCase('área de serviço', $texto);
+    }
+
+    /** @return array<string, string|null> rótulo => ação, só do bloco Características */
+    private function caracteristicas(array $atributos): array
+    {
+        $relatorio = app(RelatorioProntosService::class)->montar($this->imovel($atributos));
+        $bloco = collect($relatorio['etapas'][1]['blocos'])->firstWhere('titulo', 'Características');
+
+        return collect($bloco['linhas'])->flatten(1)->mapWithKeys(fn ($c) => [$c['rotulo'] => $c['acao']])->all();
+    }
+
+    public function test_portaria_e_churrasqueira_sao_marcadas_so_no_bloco_do_dado_confirmado(): void
+    {
+        // Do condomínio (informado como área comum): só em Detalhes do Condomínio.
+        $c = $this->caracteristicas(['diferenciais' => [], 'diferenciais_outros' => ['Portaria 24 horas', 'Churrasqueira do condomínio']]);
+        $this->assertSame('Marque', $c['Detalhes do Condomínio › Portaria']);
+        $this->assertSame('Marque', $c['Detalhes do Condomínio › Churrasqueira']);
+        $this->assertArrayNotHasKey('Portaria', $c);
+        $this->assertArrayNotHasKey('Churrasqueira', $c);
+
+        // Do imóvel (churrasqueira na varanda): só nas opções do imóvel.
+        $c = $this->caracteristicas(['diferenciais' => [], 'diferenciais_outros' => ['Churrasqueira na varanda']]);
+        $this->assertSame('Marque', $c['Churrasqueira']);
+        $this->assertArrayNotHasKey('Detalhes do Condomínio › Churrasqueira', $c);
+
+        // Casa fora de condomínio: a caixa marcada é do imóvel.
+        $c = $this->caracteristicas(['tipo_imovel' => 'casa', 'em_condominio' => false, 'diferenciais' => ['churrasqueira', 'portaria']]);
+        $this->assertSame('Marque', $c['Churrasqueira']);
+        $this->assertSame('Marque', $c['Portaria']);
+        $this->assertSame('Deixe em branco (não está em condomínio)', $c['Detalhes do Condomínio']);
+
+        // Só a caixa, em condomínio: Confira, uma vez, sem marcar nos dois.
+        $c = $this->caracteristicas(['diferenciais' => ['churrasqueira']]);
+        $this->assertStringStartsWith('Confira no Prontos', $c['Churrasqueira']);
+        $this->assertArrayNotHasKey('Detalhes do Condomínio › Churrasqueira', $c);
+    }
+
+    public function test_piscina_adulto_descoberta_vai_em_detalhes_do_condominio_e_so_piscina_pede_confira(): void
+    {
+        $c = $this->caracteristicas(['diferenciais' => [], 'diferenciais_outros' => ['Piscina adulto descoberta']]);
+        $this->assertSame('Marque', $c['Detalhes do Condomínio › Piscina adulto descoberta']);
+        $this->assertArrayNotHasKey('Piscina', $c);
+
+        $c = $this->caracteristicas(['diferenciais' => ['piscina']]);
+        $this->assertStringStartsWith('Confira no Prontos', $c['Detalhes do Condomínio › Piscina']);
+        $this->assertStringContainsString('confirme o tipo', $c['Detalhes do Condomínio › Piscina']);
+        $this->assertArrayNotHasKey('Detalhes do Condomínio › Piscina adulto descoberta', $c);
+        $this->assertArrayNotHasKey('Piscina', $c);
+
+        $imovel = $this->imovel(['diferenciais' => ['piscina']]);
+        $texto = app(PacoteProntosService::class)->montarTextoCompleto($imovel);
+        $this->assertStringContainsString('Detalhes do Condomínio › Piscina: Confira no Prontos: o cadastro só diz "Piscina"', $texto);
     }
 
     // ------------------------------------------------------------------ fotos

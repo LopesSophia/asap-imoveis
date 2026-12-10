@@ -341,6 +341,7 @@
         .indice-etapas { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
         .indice-etapas a { font-size: 12px; padding: 4px 10px; border: 1px solid var(--cinza-borda); border-radius: 999px; color: var(--marca-escura); text-decoration: none; }
         .relatorio-etapa > h3 { margin: 0 0 8px; font-size: 16px; }
+        .relatorio-aviso-etapa { margin: 0; font-size: 14px; font-weight: 600; color: var(--marca-escura); }
         .relatorio-bloco { border: 1px solid var(--cinza-borda); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
         .relatorio-bloco > h4 { margin: 0 0 8px; font-size: 14px; }
         .relatorio-linha { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--cinza-borda); }
@@ -4110,6 +4111,7 @@
             document.getElementById('relatorio-prontos').innerHTML = etapas.map(etapa => `
                 <section class="relatorio-etapa" id="etapa-prontos-${etapa.numero}">
                     <h3>${etapa.numero}. ${escaparHtml(etapa.titulo)}</h3>
+                    ${etapa.aviso ? `<p class="relatorio-aviso-etapa">${escaparHtml(etapa.aviso)}</p>` : ''}
                     ${etapa.blocos.map(bloco => {
                         // Fotos: o resumo e as pendências como linhas; as prontas como
                         // galeria, cada cartão com os campos da sua linha.
