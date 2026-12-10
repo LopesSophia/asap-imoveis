@@ -197,7 +197,7 @@ class RelatorioProntosService
                 $this->campo('Torre', 'texto', acao: self::PREENCHER),
                 $this->campoTexto('Andar', $i->andar),
                 $unidade !== null
-                    ? $this->campo('Unidade', 'texto', $unidade, $unidade, 'Tirado do complemento — confira')
+                    ? $this->campo('Unidade', 'texto', $unidade, $unidade, 'Confira: tirado do complemento "'.$this->limpo($i->complemento).'"')
                     : $this->campo('Unidade', 'texto', acao: self::PREENCHER),
                 ($c = $this->limpo($i->complemento)) !== null
                     ? $this->campo('Complemento', 'texto', $c, $c)
@@ -303,8 +303,10 @@ class RelatorioProntosService
         }
 
         $campo = $this->moeda('IPTU Mensal', $i->iptu);
+        // Só o IPTU identificado como anual é dividido por 12; sem
+        // periodicidade, o valor vai como está, com aviso para conferir.
         if ($i->iptu_periodicidade !== 'mensal') {
-            $campo['acao'] = 'Confira se este valor é mensal';
+            $campo['acao'] = 'Periodicidade não informada no ASAP: confira se este valor é mensal (não foi dividido por 12)';
         }
 
         return $campo;
@@ -425,15 +427,25 @@ class RelatorioProntosService
                 'Envie os arquivos da pasta "fotos-para-prontos" do ZIP nesta ordem; 01-CAPA é a capa'),
         ]];
 
+        // Uma linha por foto, como no Prontos: arquivo → "Fale sobre essa foto" → Categoria.
         foreach ($fotos['itens'] as $item) {
-            $linhas[] = [$this->campo(
-                sprintf('Foto %02d', $item['numero_entrega']),
-                'arquivo',
-                $item['arquivo'].' · '.$item['largura'].' × '.$item['altura'].' px'
-                    .($item['capa'] ? ' · capa' : '')
-                    .' · legenda: '.($item['legenda'] ?? 'não disponível')
-                    .' · categoria: '.($item['categoria'] ?? 'não disponível'),
-            )];
+            $legenda = $this->limpo($item['legenda'] ?? null);
+            $categoria = $this->limpo($item['categoria'] ?? null);
+            $linhas[] = [
+                $this->campo(
+                    sprintf('Foto %02d', $item['numero_entrega']),
+                    'arquivo',
+                    $item['arquivo'].' · '.$item['largura'].' × '.$item['altura'].' px'.($item['capa'] ? ' · capa' : ''),
+                    null,
+                    'Envie este arquivo nesta posição',
+                ),
+                $legenda !== null
+                    ? $this->campo('Fale sobre essa foto', 'texto', $legenda, $legenda)
+                    : $this->campo('Fale sobre essa foto', 'texto', acao: self::PREENCHER),
+                $categoria !== null
+                    ? $this->campo('Categoria', 'selecao', $categoria, acao: 'Selecione esta opção')
+                    : $this->campo('Categoria', 'selecao', acao: self::PREENCHER),
+            ];
         }
 
         foreach ($fotos['pendentes'] as $pendente) {

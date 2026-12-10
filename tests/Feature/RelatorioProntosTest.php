@@ -44,7 +44,7 @@ class RelatorioProntosTest extends TestCase
         // 3. Sites
         'Descrição do Imóvel para exibição no site', 'Título para exibição no site/portal', 'Site Exclusivo Alto padrão',
         'Não publicar este imóvel nos Portais', 'Não publicar este imóvel no Site Empresa', 'Não publicar o imóvel para outra loja',
-        'Fotos', 'Foto 01', 'Vídeos', 'Tour Virtual',
+        'Fotos', 'Foto 01', 'Fale sobre essa foto', 'Categoria', 'Vídeos', 'Tour Virtual',
         'Autorização de Venda/Locação', 'Administração de locação', 'Matrícula', 'Outros',
         // 4 e 5
         'Profissionais', 'Outras Informações',
@@ -208,12 +208,69 @@ class RelatorioProntosTest extends TestCase
         $this->assertSame('Apartamento', $this->campo($relatorio, 'Captação', 'Identificação', 'Tipo de imóvel')['valor']);
         $this->assertSame('SP', $this->campo($relatorio, 'Captação', 'Localização', 'Estado')['valor']);
         $this->assertSame('Deixe desmarcado', $this->campo($relatorio, 'Captação', 'Localização', 'Sem número')['acao']);
-        $this->assertSame('52', $this->campo($relatorio, 'Captação', 'Localização', 'Unidade')['copiar']);
+        // Unidade tirada do complemento: aviso "Confira" e copia só o número da unidade.
+        $unidade = $this->campo($relatorio, 'Captação', 'Localização', 'Unidade');
+        $this->assertSame(['valor' => '52', 'copiar' => '52'], array_intersect_key($unidade, array_flip(['valor', 'copiar'])));
+        $this->assertStringStartsWith('Confira', $unidade['acao']);
+        $this->assertSame('apto 52, torre B', $this->campo($relatorio, 'Captação', 'Localização', 'Complemento')['copiar']);
         // IPTU anual convertido para o campo mensal (2.400 ÷ 12).
         $iptu = $this->campo($relatorio, 'Captação', 'Informações Adicionais', 'IPTU Mensal');
         $this->assertSame('200,00', $iptu['copiar']);
         $this->assertStringContainsString('÷ 12', $iptu['acao']);
         $this->assertSame('Deixe desmarcado', $this->campo($relatorio, 'Captação', 'Informações Adicionais', 'Isenção IPTU')['acao']);
+    }
+
+    public function test_iptu_so_e_dividido_por_12_quando_a_origem_e_anual(): void
+    {
+        $iptu = fn (array $attrs) => $this->campo(app(RelatorioProntosService::class)->montar($this->imovel($attrs)), 'Captação', 'Informações Adicionais', 'IPTU Mensal');
+
+        $anual = $iptu(['iptu' => 2400, 'iptu_periodicidade' => 'anual']);
+        $this->assertSame('200,00', $anual['copiar']);
+        $this->assertStringContainsString('÷ 12', $anual['acao']);
+
+        $mensal = $iptu(['iptu' => 180, 'iptu_periodicidade' => 'mensal']);
+        $this->assertSame('180,00', $mensal['copiar']);
+        $this->assertNull($mensal['acao']);
+
+        // Sem periodicidade: não divide; vai como está, pedindo conferência.
+        $semPeriodo = $iptu(['iptu' => 2400, 'iptu_periodicidade' => null]);
+        $this->assertSame('2.400,00', $semPeriodo['copiar']);
+        $this->assertStringContainsString('confira se este valor é mensal', $semPeriodo['acao']);
+        $this->assertStringNotContainsString('÷ 12', $semPeriodo['acao']);
+
+        $this->assertSame('Deixe em branco (isento)', $iptu(['iptu' => 2400, 'iptu_isento' => true])['acao']);
+    }
+
+    public function test_unidade_sem_padrao_no_complemento_pede_preencher(): void
+    {
+        $relatorio = app(RelatorioProntosService::class)->montar($this->imovel(['complemento' => 'fundos']));
+        $unidade = $this->campo($relatorio, 'Captação', 'Localização', 'Unidade');
+        $this->assertSame('Preencher no Prontos', $unidade['acao']);
+        $this->assertNull($unidade['copiar']);
+    }
+
+    public function test_cada_foto_tem_fale_sobre_essa_foto_e_categoria_na_ordem_do_prontos(): void
+    {
+        $imovel = $this->imovel();
+        $this->enviar($imovel, 'sala.jpg', $this->bytesJpg(1000, 750, 1));
+        $this->enviar($imovel, 'quarto.jpg', $this->bytesJpg(600, 900, 2));
+
+        $relatorio = $this->getJson("/api/imoveis-staging/{$imovel->id}/pacote-prontos")->assertOk()->json('relatorio');
+        $fotos = collect($relatorio['etapas'][2]['blocos'])->firstWhere('titulo', 'Fotos');
+        $linhasFotos = array_values(array_filter($fotos['linhas'], fn ($l) => preg_match('/^Foto \d{2}$/', $l[0]['rotulo'])));
+
+        $this->assertCount(2, $linhasFotos);
+        foreach ($linhasFotos as $n => $linha) {
+            $this->assertSame([sprintf('Foto %02d', $n + 1), 'Fale sobre essa foto', 'Categoria'], array_column($linha, 'rotulo'));
+            // O ASAP não guarda legenda nem categoria: nada a copiar.
+            $this->assertSame('Preencher no Prontos', $linha[1]['acao']);
+            $this->assertNull($linha[1]['copiar']);
+            $this->assertSame('Preencher no Prontos', $linha[2]['acao']);
+            $this->assertNull($linha[2]['copiar']);
+        }
+
+        $txt = app(PacoteProntosService::class)->montarTextoCompleto($imovel->fresh());
+        $this->assertMatchesRegularExpression('/Foto 01: 01-CAPA\.jpg · \d+ × \d+ px · capa \(Envie este arquivo nesta posição\)\nFale sobre essa foto: Preencher no Prontos\nCategoria: Preencher no Prontos\n/u', $txt);
     }
 
     public function test_venda_e_locacao_mostram_cada_valor_no_seu_bloco(): void

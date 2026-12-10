@@ -356,7 +356,8 @@
         .galeria-entrega figure { margin: 0; font-size: 12px; border: 1px solid var(--cinza-borda); border-radius: 6px; padding: 6px; }
         .galeria-entrega figure.capa { border: 2px solid var(--azul); }
         .galeria-entrega img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #f3f4f6; border-radius: 4px; display: block; }
-        .galeria-entrega a { color: var(--marca-escura); font-weight: 600; }
+        .galeria-entrega a { color: var(--marca-escura); font-weight: 600; display: inline-block; margin-top: 4px; }
+        .galeria-entrega figure .relatorio-campo { margin-top: 6px; }
         .grade-revisar { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
         /* Cartão com a foto (4:3, inteira) e, abaixo, as informações e ações. */
         #grade-revisar-fotos .thumb { aspect-ratio: auto; display: flex; flex-direction: column; background: #fff; }
@@ -4086,15 +4087,19 @@
             </div>`;
         }
 
-        function htmlGaleriaEntrega(fotos) {
-            return `<div class="galeria-entrega" id="galeria-entrega">${fotos.itens.map(item => `
-                <figure class="${item.capa ? 'capa' : ''}" data-foto-id="${item.id}" data-arquivo="${escaparHtml(item.arquivo)}">
+        // Cada foto pronta vira um cartão com a imagem e os campos da sua linha
+        // do relatório (Foto NN → Fale sobre essa foto → Categoria), na mesma
+        // ordem do cadastro-prontos.txt e com os mesmos arquivos do ZIP.
+        function htmlGaleriaEntrega(fotos, linhasFotos) {
+            const porRotulo = Object.fromEntries(linhasFotos.map(l => [l[0].rotulo, l]));
+            return `<div class="galeria-entrega" id="galeria-entrega">${fotos.itens.map(item => {
+                const linha = porRotulo['Foto ' + String(item.numero_entrega).padStart(2, '0')] || [];
+                return `<figure class="${item.capa ? 'capa' : ''}" data-foto-id="${item.id}" data-arquivo="${escaparHtml(item.arquivo)}">
                     <img src="${escaparHtml(item.url)}" alt="Foto ${item.numero_entrega}${item.capa ? ' (capa)' : ''}" loading="lazy">
-                    <strong>${String(item.numero_entrega).padStart(2, '0')}${item.capa ? ' · Capa' : ''}</strong><br>
-                    ${escaparHtml(item.arquivo)} · ${item.largura} × ${item.altura} px<br>
-                    Legenda: ${escaparHtml(item.legenda || 'não disponível')} · Categoria: ${escaparHtml(item.categoria || 'não disponível')}<br>
-                    <a href="${escaparHtml(item.url_download)}" download>Baixar</a>
-                </figure>`).join('')}</div>`;
+                    ${linha.map(htmlCampo).join('')}
+                    <a href="${escaparHtml(item.url_download)}" download>Baixar ${escaparHtml(item.arquivo)}</a>
+                </figure>`;
+            }).join('')}</div>`;
         }
 
         function renderizarRelatorio(dados) {
@@ -4106,14 +4111,14 @@
                 <section class="relatorio-etapa" id="etapa-prontos-${etapa.numero}">
                     <h3>${etapa.numero}. ${escaparHtml(etapa.titulo)}</h3>
                     ${etapa.blocos.map(bloco => {
-                        // Fotos: a primeira linha (resumo) e as pendências como campos;
-                        // as prontas como galeria (mesmos arquivos, ordem e nomes do ZIP).
-                        const linhas = bloco.titulo === 'Fotos'
-                            ? bloco.linhas.filter(l => !/^Foto \d{2}$/.test(l[0].rotulo))
-                            : bloco.linhas;
+                        // Fotos: o resumo e as pendências como linhas; as prontas como
+                        // galeria, cada cartão com os campos da sua linha.
+                        const ehFoto = l => bloco.titulo === 'Fotos' && /^Foto \d{2}$/.test(l[0].rotulo);
+                        const linhasFotos = bloco.linhas.filter(ehFoto);
+                        const linhas = bloco.linhas.filter(l => !ehFoto(l));
                         return `<div class="relatorio-bloco" data-bloco="${escaparHtml(bloco.titulo)}">
                             <h4>${escaparHtml(bloco.titulo)}</h4>
-                            ${linhas.map((linha, i) => `<div class="relatorio-linha">${linha.map(htmlCampo).join('')}</div>${bloco.titulo === 'Fotos' && i === 0 ? htmlGaleriaEntrega(dados.fotos) : ''}`).join('')}
+                            ${linhas.map((linha, i) => `<div class="relatorio-linha">${linha.map(htmlCampo).join('')}</div>${bloco.titulo === 'Fotos' && i === 0 ? htmlGaleriaEntrega(dados.fotos, linhasFotos) : ''}`).join('')}
                         </div>`;
                     }).join('')}
                 </section>`).join('');

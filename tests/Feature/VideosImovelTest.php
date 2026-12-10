@@ -173,4 +173,32 @@ class VideosImovelTest extends TestCase
         $this->adm('POST', route('admin.imoveis.links.selecao', [$outro, $link]), ['incluir_no_relatorio' => '0'])->assertNotFound();
         $this->assertTrue($link->fresh()->incluir_no_relatorio);
     }
+
+    public function test_admin_seleciona_videos_diferentes_para_dois_imoveis_e_cada_relatorio_mostra_so_os_seus(): void
+    {
+        $outro = ImovelStaging::create(['corretor_id' => $this->captador->id, 'tipo_imovel' => 'casa', 'negociacao' => 'venda', 'status_propagacao' => 'rascunho']);
+
+        $this->cadastrar('Vídeo do apartamento', 'https://youtu.be/apto', 'videos');
+        $this->cadastrar('Tour do apartamento', 'https://tour.exemplo.com/apto', 'tour_virtual');
+        $this->adm('POST', route('admin.imoveis.links.store', $outro), ['titulo' => 'Vídeo da casa', 'url' => 'https://youtu.be/casa', 'destino' => 'videos', 'incluir_no_relatorio' => '1'])->assertRedirect();
+        $this->adm('POST', route('admin.imoveis.links.store', $outro), ['titulo' => 'Casa antigo', 'url' => 'https://youtu.be/casa-antigo', 'destino' => 'videos', 'incluir_no_relatorio' => '0'])->assertRedirect();
+
+        // A tela do admin de cada imóvel lista só os links dele.
+        $this->adm('GET', route('admin.imoveis.links.index', $outro))->assertOk()->assertSee('Vídeo da casa')->assertDontSee('Vídeo do apartamento');
+
+        $relatorio = fn (ImovelStaging $imovel) => $this->cap('GETJSON', "/api/imoveis-staging/{$imovel->id}/pacote-prontos")->assertOk()->json();
+
+        $deste = $relatorio($this->imovel);
+        $doOutro = $relatorio($outro);
+        $todos = fn (array $dados, string $bloco) => collect(collect($dados['relatorio']['etapas'])->firstWhere('titulo', 'Sites')['blocos'])->firstWhere('titulo', $bloco)['linhas'];
+
+        $this->assertSame(['https://youtu.be/apto'], array_column(array_merge(...$todos($deste, 'Vídeos')), 'copiar'));
+        $this->assertSame(['https://tour.exemplo.com/apto'], array_column(array_merge(...$todos($deste, 'Tour Virtual')), 'copiar'));
+        $this->assertSame(['https://youtu.be/casa'], array_column(array_merge(...$todos($doOutro, 'Vídeos')), 'copiar'));
+        $this->assertSame([null], array_column(array_merge(...$todos($doOutro, 'Tour Virtual')), 'copiar'));
+
+        $this->assertStringNotContainsString('casa', $deste['texto_completo']);
+        $this->assertStringNotContainsString('apto', $doOutro['texto_completo']);
+        $this->assertStringNotContainsString('casa-antigo', $doOutro['texto_completo']);
+    }
 }
