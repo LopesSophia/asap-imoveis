@@ -19,6 +19,22 @@ class AuditoriaAcesso extends Model
 
     public const TIPO_SENHA_ALTERADA = 'senha_alterada';
 
+    public const TIPO_PORTAL_VINCULADO = 'portal_vinculado';
+
+    public const TIPO_PORTAL_DESVINCULADO = 'portal_desvinculado';
+
+    public const TIPO_PRIMEIRO_NAVEGADOR = 'primeiro_navegador';
+
+    public const ROTULOS = [
+        self::TIPO_DISPOSITIVO_TROCADO => 'Troca de navegador',
+        self::TIPO_DISPOSITIVO_REVOGADO => 'Revogação',
+        self::TIPO_SENHA_REDEFINIDA => 'Senha redefinida',
+        self::TIPO_SENHA_ALTERADA => 'Senha alterada',
+        self::TIPO_PORTAL_VINCULADO => 'Vínculo com o Portal',
+        self::TIPO_PORTAL_DESVINCULADO => 'Vínculo com o Portal removido',
+        self::TIPO_PRIMEIRO_NAVEGADOR => 'Primeiro navegador liberado pelo cadastro',
+    ];
+
     protected $table = 'auditoria_acesso';
 
     protected $fillable = ['tipo', 'user_id', 'admin_user_id', 'ip', 'dados'];

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DispositivoCorretor;
 use App\Models\User;
+use App\Models\VinculoPortal;
 use App\Services\SenhaUsuarioService;
 use App\Support\SenhaInicial;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +44,7 @@ class UsuarioController extends Controller
         return view('admin.usuarios', [
             'usuarios' => $usuarios,
             'navegadorAprovado' => $navegadores,
+            'vinculosPortal' => VinculoPortal::query()->get()->keyBy('user_id'),
             'perfis' => self::PERFIS,
         ]);
     }

@@ -9,6 +9,11 @@ use App\Http\Controllers\ImovelStagingFotoEdicaoController;
 use App\Http\Controllers\ImovelStagingFotoRevisaoController;
 use App\Http\Controllers\ImovelStagingPacoteController;
 use App\Http\Controllers\ImportarFichaTecnicaController;
+use App\Http\Controllers\ProvisionamentoPortalController;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 // Todas as APIs do ASAP passam pela mesma porta de acesso (login + dispositivo
@@ -58,3 +63,12 @@ Route::middleware(['acesso.autorizado', 'dono.rascunho'])->group(function () {
     Route::post('/extrair-endereco', ExtrairEnderecoController::class);
     Route::post('/importar-ficha-tecnica', ImportarFichaTecnicaController::class);
 });
+
+// Chamadas do servidor do Portal do Corretor: segredo compartilhado, sem sessão,
+// cookie ou CSRF (não vêm de navegador).
+Route::middleware(['portal.servidor', 'throttle:120,1,portal-servidor'])
+    ->withoutMiddleware([EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, ValidateCsrfToken::class])
+    ->prefix('portal/acessos')->group(function () {
+        Route::post('/previa', [ProvisionamentoPortalController::class, 'previa']);
+        Route::post('/liberar', [ProvisionamentoPortalController::class, 'liberar']);
+    });

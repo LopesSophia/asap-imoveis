@@ -28,6 +28,7 @@
                 <th>Perfil</th>
                 <th>Conta</th>
                 <th>Navegador</th>
+                <th>Portal</th>
                 <th>Senha</th>
                 <th>Ações</th>
             </tr>
@@ -52,6 +53,14 @@
                             <span class="selo verde">Aprovado</span>
                         @else
                             <span class="selo cinza">Sem navegador</span>
+                        @endif
+                    </td>
+                    <td>
+                        @if ($usuario->ehAdministrador())
+                            <span class="suave">não se aplica</span>
+                        @else
+                            {{ $vinculosPortal->get($usuario->id)?->portal_usuario }}
+                            <a href="{{ route('admin.usuarios.portal.edit', $usuario) }}" data-acao="vinculo-portal">{{ $vinculosPortal->has($usuario->id) ? 'Alterar' : 'Vincular' }}</a>
                         @endif
                     </td>
                     <td>

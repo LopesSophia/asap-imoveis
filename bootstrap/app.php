@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'acesso.autorizado' => \App\Http\Middleware\GarantirAcessoAutorizado::class,
+            'portal.servidor' => \App\Http\Middleware\ExigirServidorPortal::class,
             'admin' => \App\Http\Middleware\ExigirAdministrador::class,
             'dono.rascunho' => \App\Http\Middleware\GarantirDonoRascunho::class,
         ]);

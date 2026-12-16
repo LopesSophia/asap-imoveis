@@ -10,6 +10,8 @@ use App\Models\SessaoDispositivo;
 use App\Models\User;
 use App\Services\DispositivoCorretorService;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as RotaLaravel;
 use Illuminate\Support\Facades\DB;
@@ -258,8 +260,8 @@ class AcessoPorNavegadorTest extends TestCase
         $this->app['env'] = 'production';
         // Em "production" o bypass de CSRF dos testes deixa de valer; o assunto aqui é o cookie.
         $this->withoutMiddleware([
-            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
-            \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+            ValidateCsrfToken::class,
+            PreventRequestForgery::class,
         ]);
         $this->senha('A')->assertRedirect(route('login.navegador'));
         $resposta = $this->req('A', '203.0.113.10', 'POST', route('login.navegador.solicitar'));
@@ -350,13 +352,13 @@ class AcessoPorNavegadorTest extends TestCase
 
     public function test_todas_as_rotas_do_asap_passam_pela_porta_de_acesso(): void
     {
-        $publicas = ['/', 'login', 'login/navegador', 'login/navegador/solicitar', 'acesso-pendente', 'logout', 'up', 'storage/{path}',
+        $publicas = ['/', 'login', 'login/navegador', 'login/navegador/solicitar', 'sso/portal', 'sso/portal/retorno', 'acesso-pendente', 'logout', 'up', 'storage/{path}',
             // Pública por definição: só serve foto de anúncio publicado (testado em AcessoRascunhoTest).
             'anuncios/fotos/{foto}'];
 
         $semPorta = collect(Route::getRoutes()->getRoutes())
             ->reject(fn (RotaLaravel $r) => in_array($r->uri(), $publicas, true))
-            ->reject(fn (RotaLaravel $r) => in_array('acesso.autorizado', $r->gatherMiddleware(), true))
+            ->reject(fn (RotaLaravel $r) => array_intersect(['acesso.autorizado', 'portal.servidor'], $r->gatherMiddleware()) !== [])
             ->map(fn (RotaLaravel $r) => implode('|', $r->methods()).' '.$r->uri())
             ->values()
             ->all();

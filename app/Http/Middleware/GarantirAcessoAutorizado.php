@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Models\VinculoPortal;
 use App\Services\DispositivoCorretorService;
+use App\Services\PortalSsoService;
 use App\Services\SenhaUsuarioService;
 use Closure;
 use Illuminate\Http\Request;
@@ -63,8 +65,17 @@ class GarantirAcessoAutorizado
             }
         }
 
+        // Sessão aberta pelo Portal: só vale enquanto o vínculo que a abriu existir.
+        $vinculoId = $user->ehAdministrador() ? null : $request->session()->get(PortalSsoService::CHAVE_SESSAO);
+        if ($vinculoId !== null && ! VinculoPortal::whereKey($vinculoId)->where('user_id', $user->id)->exists()) {
+            $this->encerrarSessao($request);
+
+            return $this->negar($request, 'Seu acesso pelo Portal foi removido. Entre com seu e-mail e senha do ASAP.', 'vinculo_portal_removido', 401);
+        }
+
         // Senha inicial ou redefinida pelo administrador: primeiro a senha pessoal.
-        if ($user->senha_temporaria && ! $request->routeIs(...self::ROTAS_TROCA_DE_SENHA)) {
+        // (quem entrou pelo Portal não usa a senha do ASAP.)
+        if ($user->senha_temporaria && $vinculoId === null && ! $request->routeIs(...self::ROTAS_TROCA_DE_SENHA)) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'message' => 'Escolha sua senha pessoal para continuar.',

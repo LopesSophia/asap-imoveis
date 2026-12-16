@@ -7,8 +7,10 @@ use App\Models\AuditoriaAcesso;
 use App\Models\DispositivoCorretor;
 use App\Models\SessaoDispositivo;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Cookie;
 
 /**
  * Navegador autorizado do corretor:
@@ -57,6 +59,24 @@ class DispositivoCorretorService
         return hash('sha256', $token);
     }
 
+    /** Persistente, HttpOnly, SameSite; Secure em produção (ou se configurado). */
+    public static function cookie(string $token): Cookie
+    {
+        $secure = config('acesso.cookie_secure') ?? app()->isProduction();
+
+        return cookie(
+            config('acesso.cookie_navegador'),
+            $token,
+            (int) config('acesso.cookie_dias') * 24 * 60,
+            '/',
+            null,
+            $secure,
+            true,
+            false,
+            config('acesso.cookie_same_site', 'lax'),
+        );
+    }
+
     /** O registro deste navegador para a conta (qualquer status), ou null. */
     public function navegadorDe(User $user, mixed $token): ?DispositivoCorretor
     {
@@ -68,6 +88,16 @@ class DispositivoCorretorService
             ->where('user_id', $user->id)
             ->where('token_hash', self::hashDoToken($token))
             ->first();
+    }
+
+    /** Identidade conferida, navegador não aprovado: abre só a etapa de solicitar (sem sessão de usuário). */
+    public function abrirPedidoDeLiberacao(Request $request, User $user, ?DispositivoCorretor $navegador): void
+    {
+        $request->session()->put(self::CHAVE_LOGIN_PENDENTE, [
+            'user_id' => $user->id,
+            'recusado' => $navegador?->status === DispositivoCorretor::STATUS_RECUSADO,
+            'expira' => now()->addMinutes((int) config('acesso.login_pendente_minutos'))->getTimestamp(),
+        ]);
     }
 
     /**

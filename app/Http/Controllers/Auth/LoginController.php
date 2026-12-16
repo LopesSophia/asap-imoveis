@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DispositivoCorretor;
 use App\Models\User;
 use App\Services\DispositivoCorretorService;
+use App\Services\EntradaCorretorService;
 use App\Services\SenhaUsuarioService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\Cookie;
 
 /**
  * Login do ASAP.
@@ -30,6 +30,7 @@ class LoginController extends Controller
     public function __construct(
         private readonly DispositivoCorretorService $navegadores,
         private readonly SenhaUsuarioService $senhas,
+        private readonly EntradaCorretorService $entrada,
     ) {}
 
     public function create(): View
@@ -74,11 +75,7 @@ class LoginController extends Controller
         }
 
         // Navegador novo (ou pedido recusado): só a etapa de solicitar.
-        $request->session()->put(DispositivoCorretorService::CHAVE_LOGIN_PENDENTE, [
-            'user_id' => $user->id,
-            'recusado' => $navegador?->status === DispositivoCorretor::STATUS_RECUSADO,
-            'expira' => now()->addMinutes((int) config('acesso.login_pendente_minutos'))->getTimestamp(),
-        ]);
+        $this->navegadores->abrirPedidoDeLiberacao($request, $user, $navegador);
 
         return redirect()->route('login.navegador');
     }
@@ -116,7 +113,7 @@ class LoginController extends Controller
 
         $request->session()->forget(DispositivoCorretorService::CHAVE_LOGIN_PENDENTE);
 
-        return redirect()->route('acesso.pendente')->withCookie($this->cookieDoNavegador($token));
+        return redirect()->route('acesso.pendente')->withCookie(DispositivoCorretorService::cookie($token));
     }
 
     public function pendente(): View
@@ -138,12 +135,7 @@ class LoginController extends Controller
 
     private function entrarCorretor(Request $request, User $user, DispositivoCorretor $navegador): RedirectResponse
     {
-        $request->session()->forget(DispositivoCorretorService::CHAVE_LOGIN_PENDENTE);
-        Auth::guard('web')->login($user);
-        $request->session()->regenerate();
-        $request->session()->put(DispositivoCorretorService::CHAVE_SESSAO, $navegador->id);
-        $this->navegadores->registrarSessao($navegador, $request->session()->getId(), $request->ip());
-        $this->senhas->marcarSessao($request, $user);
+        $this->entrada->entrar($request, $user, $navegador);
 
         return $user->senha_temporaria
             ? redirect()->route('minha-conta.senha.edit')
@@ -168,23 +160,5 @@ class LoginController extends Controller
         $valor = $request->cookie(config('acesso.cookie_navegador'));
 
         return is_string($valor) ? $valor : null;
-    }
-
-    /** Persistente, HttpOnly, SameSite; Secure em produção (ou se configurado). */
-    private function cookieDoNavegador(string $token): Cookie
-    {
-        $secure = config('acesso.cookie_secure') ?? app()->isProduction();
-
-        return cookie(
-            config('acesso.cookie_navegador'),
-            $token,
-            (int) config('acesso.cookie_dias') * 24 * 60,
-            '/',
-            null,
-            $secure,
-            true,
-            false,
-            config('acesso.cookie_same_site', 'lax'),
-        );
     }
 }

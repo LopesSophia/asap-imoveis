@@ -3,7 +3,9 @@
 use App\Http\Controllers\Admin\DispositivoCorretorController;
 use App\Http\Controllers\Admin\ImovelLinkController;
 use App\Http\Controllers\Admin\UsuarioController;
+use App\Http\Controllers\Admin\VinculoPortalController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PortalSsoController;
 use App\Http\Controllers\FotoArquivoController;
 use App\Http\Controllers\MinhaContaController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +22,11 @@ Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:1
 Route::middleware('throttle:30,1,navegador')->group(function () {
     Route::get('/login/navegador', [LoginController::class, 'navegador'])->name('login.navegador');
     Route::post('/login/navegador/solicitar', [LoginController::class, 'solicitar'])->name('login.navegador.solicitar');
+});
+// Entrada pelo Portal do Corretor (login único).
+Route::middleware('throttle:30,1,portal')->group(function () {
+    Route::get('/sso/portal', [PortalSsoController::class, 'iniciar'])->name('portal.sso.iniciar');
+    Route::get('/sso/portal/retorno', [PortalSsoController::class, 'retorno'])->name('portal.sso.retorno');
 });
 // Foto de anúncio publicado: pública (404 para foto de rascunho).
 Route::get('/anuncios/fotos/{foto}', [FotoArquivoController::class, 'anuncio'])->whereNumber('foto')->name('anuncios.foto');
@@ -45,6 +52,10 @@ Route::middleware('acesso.autorizado')->group(function () {
         Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
         Route::get('/usuarios/{usuario}/senha', [UsuarioController::class, 'editarSenha'])->whereNumber('usuario')->name('usuarios.senha.edit');
         Route::post('/usuarios/{usuario}/senha', [UsuarioController::class, 'redefinirSenha'])->whereNumber('usuario')->name('usuarios.senha.update');
+        // Vínculo da conta com o usuário do Portal do Corretor (login único).
+        Route::get('/usuarios/{usuario}/portal', [VinculoPortalController::class, 'edit'])->whereNumber('usuario')->name('usuarios.portal.edit');
+        Route::post('/usuarios/{usuario}/portal', [VinculoPortalController::class, 'store'])->whereNumber('usuario')->name('usuarios.portal.store');
+        Route::delete('/usuarios/{usuario}/portal', [VinculoPortalController::class, 'destroy'])->whereNumber('usuario')->name('usuarios.portal.destroy');
         // Vídeos e tour virtual por imóvel: cadastro, seleção para o relatório e ordem.
         Route::get('/imoveis', [ImovelLinkController::class, 'imoveis'])->name('imoveis.index');
         Route::get('/imoveis/{imovel}/links', [ImovelLinkController::class, 'index'])->whereNumber('imovel')->name('imoveis.links.index');

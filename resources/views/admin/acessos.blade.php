@@ -83,7 +83,7 @@
                 <tr>
                     <td>{{ $a->user->name }}<br><span class="suave">{{ $a->user->email }}</span></td>
                     <td>{{ $a->rotulo() }}</td>
-                    <td>{{ $a->decidido_em?->format('d/m/Y H:i') }} <span class="suave">por {{ $a->decididoPor?->name ?? '—' }}</span></td>
+                    <td>{{ $a->decidido_em?->format('d/m/Y H:i') }} <span class="suave">por {{ $a->decididoPor?->name ?? 'cadastro no Portal' }}</span></td>
                     <td>{{ $a->ultimo_acesso_em?->format('d/m/Y H:i') ?? '—' }}<br><span class="suave">IP {{ $a->ultimo_ip ?? '—' }}</span></td>
                     <td class="acoes">
                         <form method="POST" action="{{ route('admin.dispositivos.revogar', $a) }}"
@@ -117,7 +117,7 @@
         </table>
     @endif
 
-    <h2>Auditoria (trocas e revogações)</h2>
+    <h2>Auditoria</h2>
     @if ($auditoria->isEmpty())
         <p class="suave">Sem registros.</p>
     @else
@@ -127,11 +127,11 @@
             @foreach ($auditoria as $ev)
                 <tr>
                     <td>{{ $ev->created_at?->format('d/m/Y H:i') }}</td>
-                    <td>{{ $ev->tipo === 'dispositivo_trocado' ? 'Troca de navegador' : 'Revogação' }}</td>
+                    <td>{{ \App\Models\AuditoriaAcesso::ROTULOS[$ev->tipo] ?? $ev->tipo }}</td>
                     <td>{{ $ev->user?->name ?? '—' }}</td>
                     <td>{{ $ev->dados['dispositivo_removido']['nome'] ?? '—' }}</td>
                     <td>{{ $ev->dados['dispositivo_autorizado']['nome'] ?? '—' }}</td>
-                    <td>{{ $ev->admin?->name ?? '—' }}<br><span class="suave">IP {{ $ev->ip ?? '—' }}</span></td>
+                    <td>{{ $ev->admin?->name ?? (isset($ev->dados['autorizado_por']) ? $ev->dados['autorizado_por'].' (Portal)' : '—') }}<br><span class="suave">IP {{ $ev->ip ?? '—' }}</span></td>
                 </tr>
             @endforeach
             </tbody>
